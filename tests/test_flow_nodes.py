@@ -152,3 +152,38 @@ def test_all_data_is_not_called_a_selection():
             "rates": {"train": {"rate": 0.5, "success": 1, "rollouts": 2, "ci95": [0.1, 0.9]}}}]
     md = run("res_md", res=res)["md"]
     assert "전체 270개 (선별 안 함)" in md and "선별 270개" not in md
+
+
+def test_weights_are_asked_confirmed_and_passed_to_the_tool():
+    assert "{{#$output.weights#}}" in NODES["confirm"]["form_content"] and "근거 없음" in NODES["confirm"]["form_content"]
+    inputs = {i["output_variable_name"]: i for i in NODES["confirm"]["inputs"]}
+    assert inputs["weights"]["default"]["value"] == "1,1,1,1"
+    assert NODES["sel"]["tool_parameters"]["weights"]["value"] == "{{#confirm.weights#}}"
+    assert "가중치 [{{#confirm.weights#}}]" in NODES["log_ok"]["tool_parameters"]["detail"]["value"]
+
+
+def test_changed_weights_say_no_evidence_everywhere():
+    sel = [{"custom_weights": True, "changed_from_default": 17, "weights": {"length": 3, "idle_ratio": 1, "path_length": 1, "gripper_switches": 1},
+            "budget_basis": "가중치 변경 (근거 없음)", "budget": {"demos": 135}, "evidence": {"status": "custom_weights", "rows": []}}]
+    review = [{"verdict": "pass", "run_id": "R-1", "dataset": "can_mh", "budget": 135, "issues": [], "warnings": [],
+               "sets": {"curated_135": {"n_demos": 135, "total_frames": 10}}, "train_set": {"n_demos": 270, "total_frames": 20}}]
+    plan = run("plan", review=review, sel=sel, sel_text="")
+    assert "가중치" in plan["brief"] and "근거 없음" in plan["brief"] and "길이 3" in plan["plan_md"]
+    kit = [{"status": "ok", "run_id": "R-1", "fingerprint": "f", "data_file": {}, "minutes_per_run": 25,
+            "kit_files": {"train_curated.ipynb": {"title": "선별 데이터로 학습", "runs": 1, "after": "결과 확인 (성공률, 근거 없음)"}}}]
+    k = run("kit_md", kit=kit, sel=sel, pend=[{"rule_check": {"status": "checked", "verdict": "통과", "note": "", "n_labeled": 270}}])
+    assert "근거 없음" in k["md"] and "17개" in k["md"] and "길이 3" in k["md"]
+    assert "근거 (이 방법으로 고른 학습 실험)" not in k["md"] and "규칙 점검: 통과" not in k["md"]
+    assert "가중치 변경 (근거 없음)" in k["head"]
+    said = run("rep_clean", text="135개는 실험으로 확인된 개수입니다.", head=k["head"])["text"]
+    assert "근거 없음" in said and "확인된 개수" not in said
+    summary = """**진단 요약** · can_mh
+- 거의 같은 시범: 0쌍
+- 추천 개수: 135개. 135개에서 확인됨"""
+    text = run("compose", summary=summary, head=k["head"], report=said, warn="", kit=k["md"])["text"]
+    assert "135개에서 확인됨" not in text and "거의 같은 시범" in text
+    plain = run("compose", summary=summary, head="135개로 골랐습니다", report="r", warn="", kit="k")["text"]
+    assert "135개에서 확인됨" in plain
+    res = [{"kind": "effect", "title": "선별 효과 판정", "dataset": "can_mh", "budget": 135, "epoch": 400, "rates": {},
+            "evidence": {"status": "custom_weights", "rows": []}, "note": "근거 없음"}]
+    assert "근거 없음" in run("res_md", res=res)["md"]

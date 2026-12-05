@@ -82,6 +82,8 @@ def prepare(run_dir: Path, runs_root: Path, config: dict | None = None) -> dict:
             "created_at": dt.datetime.now().isoformat(timespec="seconds"),
             "dataset": {"name": name, **info, "sha256": analysis["dataset"]["sha256"]},
             "config": config, "order": _order(list(sets)), "sets": sets}
+    if sel.get("custom_weights"):  # 가중치를 바꾼 선별은 키트와 판정에서도 '근거 없음'
+        plan["weights"] = list(sel["weights"].values())
     out = run_dir / "plan"
     out.mkdir(exist_ok=True)
     (out / "plan.json").write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")

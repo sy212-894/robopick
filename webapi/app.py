@@ -16,6 +16,7 @@ API
   GET  /api/overview               소개 페이지 데이터 (산점도, 품질 신호, 구성)
   GET  /api/docs, /api/docs/{파일}   근거 문서 목록, 원문 링크와 전체 내용
   GET  /api/kit/{실행ID}/{파일}       학습 키트 파일 내려받기 (노트북 2종, 학습 설정, 사용법, 고른 데이터 파일)
+  POST /api/preview                 {conversation_id, run_id, budget, weights} → 기본 가중치와 비교해 바뀌는 시범 수 (저장 안 함)
   POST /api/results/{대화ID}         학습 결과 파일(JSON 본문)을 올려 판정 (선별 효과 판정 또는 결과 확인)
   POST /api/data?name=<파일>.hdf5     사용자 시범 데이터 올리기 (robomimic hdf5, 2GB 이하) → 도구가 쓸 파일 이름과 접수 점검 결과
 """
@@ -34,6 +35,7 @@ from starlette.routing import Route
 from starlette.staticfiles import StaticFiles
 
 from curation_tools import intake, judge
+from curation_tools import select_demos
 from webapi import data, dify
 from webapi.config import Settings, load
 
@@ -203,6 +205,38 @@ async def kit_file(request: Request):
     return FileResponse(path, filename=name)
 
 
+def _record(session_id: str, event: str, **fields) -> None:
+    """도구 서버와 같은 형식으로 실행 기록에 한 줄 남긴다."""
+    rec = {"ts": dt.datetime.now().isoformat(timespec="milliseconds"), "session_id": session_id, "tool": "web", "event": event, **fields}
+    settings.events_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(settings.events_path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
+async def preview(request: Request) -> JSONResponse:
+    """확정 전에, 바꾼 가중치로 고르면 기본 가중치와 시범이 몇 개 달라지는지 계산한다. 선별 결과는 저장하지 않는다."""
+    b = await _body(request)
+    sid, run_id, budget = str(b.get("conversation_id") or ""), str(b.get("run_id") or ""), b.get("budget")
+    if not SID_RE.match(sid) or not RUN_ID_RE.match(run_id) or type(budget) is not int:
+        return JSONResponse({"detail": "conversation_id, run_id, budget(정수)가 필요합니다"}, status_code=400)
+    try:
+        weights = select_demos.parse_weights(str(b.get("weights") or ""))
+    except ValueError as e:
+        return JSONResponse({"detail": str(e)}, status_code=400)
+    mine = any(e.get("session_id") == sid and e.get("run_id") == run_id and e.get("tool") == "analyze_data"
+               for e in data._events(settings.events_path))
+    path = settings.runs_root / run_id / "analysis.json"
+    if not mine or not path.is_file():
+        return JSONResponse({"detail": "이 대화의 분석 결과가 아닙니다"}, status_code=404)
+    analysis = json.loads(path.read_text(encoding="utf-8"))
+    n = len(select_demos.candidates(analysis["demos"]))
+    if not 10 <= budget <= n:
+        return JSONResponse({"detail": f"고를 개수는 10~{n} 사이여야 합니다"}, status_code=400)
+    out = await asyncio.to_thread(select_demos.preview, analysis, budget, weights)
+    _record(sid, "preview", run_id=run_id, budget=budget, weights=out["weights"], changed=out["changed"])
+    return JSONResponse(out)
+
+
 async def upload_result(request: Request) -> JSONResponse:
     """학습 결과 파일(키트 노트북의 results_main_<지문>.json)을 받아 판정한다. 본문은 파일 내용 그대로 (JSON)."""
     sid = request.path_params["sid"]
@@ -220,11 +254,7 @@ async def upload_result(request: Request) -> JSONResponse:
         return JSONResponse({"detail": f"판정할 수 없는 결과 파일입니다: {e}"}, status_code=400)
     saved = judge.save(doc, res, settings.runs_root, sid)
     # Dify에서 "학습 결과 보여줘"라고 하면 이 판정을 보여 주도록 도구 서버와 같은 형식으로 기록한다
-    rec = {"ts": dt.datetime.now().isoformat(timespec="milliseconds"), "session_id": sid, "tool": "web", "event": "judged",
-           "run_id": res["run_id"], "kind": res["kind"], "judgement_path": str(saved)}
-    settings.events_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(settings.events_path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    _record(sid, "judged", run_id=res["run_id"], kind=res["kind"], judgement_path=str(saved))
     return JSONResponse(res)
 
 
@@ -305,6 +335,7 @@ routes = [
     Route("/api/docs", docs),
     Route("/api/docs/{name}", doc),
     Route("/api/kit/{run_id}/{name}", kit_file),
+    Route("/api/preview", preview, methods=["POST"]),
     Route("/api/results/{sid}", upload_result, methods=["POST"]),
     Route("/api/data", upload_data, methods=["POST"]),
 ]

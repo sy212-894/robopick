@@ -92,6 +92,10 @@ def judge(doc: dict, runs_root: Path) -> dict:
     else:
         out.update(kind="check", title="결과 확인",
                    note="선별 묶음만 학습한 결과라 선별 효과를 판정하지 않습니다. 학습이 제대로 돌았는지 점검하는 수준입니다")
+    if plan.get("weights"):
+        out["note"] = " ".join(x for x in (out.get("note"), "선별 가중치를 바꿔 고른 결과라 우리 실험의 근거를 붙이지 않습니다 (근거 없음).") if x)
+        out["evidence"] = {"status": "custom_weights", "same_plan": False, "rows": [], "reproduce": []}
+        return out
     ev = E.lookup(plan["dataset"]["name"], budget) if budget else {"status": "no_evidence", "rows": []}
     same = [r for r in ev["rows"] if _same_selection(plan, _row_plan(r, runs_root))]
     out["evidence"] = {"status": ev["status"], "same_plan": bool(same),

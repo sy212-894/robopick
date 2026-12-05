@@ -49,6 +49,7 @@ SESSION_ID_RE = re.compile(r"^[0-9A-Za-z_-]{1,80}$")
 MAX_DETAIL = 2000
 # 사람이 개수를 확정하면 Dify의 기록 노드가 log_event(stage="approval", event="approved")에 이 말을 남긴다
 CONFIRM_RE = re.compile(r"개수 확정\s*(\d+)\s*개")
+WEIGHTS_RE = re.compile(r"가중치\s*\[([^\]]*)\]")  # 같은 기록에 남긴 확정 가중치. 없으면 기본값
 
 # DNS 리바인딩 방어는 켜 두고, Dify 컨테이너가 쓰는 host.docker.internal만 허용 목록에 추가 (0단계에서 확인)
 security = TransportSecuritySettings(
@@ -322,7 +323,7 @@ def verify_report(answer: str, session_id: str | None = None) -> str:
 
 @mcp.tool()
 def select_demos(analysis_run_id: str | None = None, budget: int = 0, seed: int = 0,
-                 session_id: str | None = None) -> dict[str, Any]:
+                 session_id: str | None = None, weights: str = "") -> dict[str, Any]:
     """analyze_data 결과를 바탕으로 학습에 쓸 시범을 예산만큼 고르고, 비교용 무작위 기준선을 함께 만든다.
     고른 결과는 필터 키를 넣은 hdf5 복사본으로 저장되어 사용자가 바로 학습에 쓸 수 있다.
 
@@ -330,6 +331,8 @@ def select_demos(analysis_run_id: str | None = None, budget: int = 0, seed: int 
     budget: 고를 시범 수 (10~후보 수). 0이면 근거표의 추천 개수 (추천이 없으면 150).
     seed: 무작위 기준선의 난수 시작값.
     session_id: 같은 대화의 호출을 묶는 ID. 이 대화에서 사람이 이 분석의 개수를 확정한 기록이 있어야 실행된다.
+    weights: 품질 신호 가중치 "길이,정지 비율,이동 거리,그리퍼 개폐" (각 0~3 정수, 비어 있으면 1,1,1,1). 사람이 확정한 값과 같아야 한다.
+             기본값과 비율이 다르면 그 선별은 학습 실험 근거가 없다.
     반환: run_id, 조건별 배분(planned/selected/shortage), 묶음별 시범 수·총 프레임, 규칙 검사 결과(checks.verdict가 pass인지 확인),
     학습용 필터 키 이름. 시범 ID 목록과 숙련도 라벨은 포함하지 않는다.
     """
@@ -350,20 +353,27 @@ def select_demos(analysis_run_id: str | None = None, budget: int = 0, seed: int 
         budget, basis = (rec["budget"], "추천 (근거표)") if rec["budget"] else (min(S.DEFAULT_BUDGET, n_cand), "기본값 (근거 없음)")
     if not 10 <= budget <= n_cand:
         raise ValueError(f"고를 개수는 10~{n_cand} 사이여야 합니다 (입력 {budget}개, 선별 후보 {n_cand}개)")
-    _require_confirmation(session_id, analysis_run_id, budget)
     everything = budget == n_cand
+    chosen = S.DEFAULT_WEIGHTS if everything else S.parse_weights(weights)  # 전부 쓰면 가중치는 결과에 영향이 없다
+    _require_confirmation(session_id, analysis_run_id, budget, None if everything else chosen)
+    custom = chosen != S.DEFAULT_WEIGHTS
     if everything:
         basis = "전체 (선별 안 함)"
+    elif custom:
+        basis = "가중치 변경 (근거 없음)"
 
     def work() -> dict:
-        out = S.run(analysis_path, out_root=RUNS_ROOT, budget=budget, seed=seed, run_id=_new_run_id("select"))
+        out = S.run(analysis_path, out_root=RUNS_ROOT, budget=budget, seed=seed, run_id=_new_run_id("select"), weights=chosen)
         res = json.loads((out / "selection_summary.json").read_text(encoding="utf-8"))
         res["budget_basis"] = basis
         res["all_selected"] = everything
-        res["evidence"] = {"status": "all", "budget": budget, "rows": []} if everything else E.lookup(name, budget)
+        if everything or custom:
+            res["evidence"] = {"status": "all" if everything else "custom_weights", "budget": budget, "rows": []}
+        else:
+            res["evidence"] = E.lookup(name, budget)
         return res
 
-    args = {"analysis_run_id": analysis_run_id, "budget": budget, "seed": seed}
+    args = {"analysis_run_id": analysis_run_id, "budget": budget, "seed": seed, "weights": list(chosen)}
     return _traced("select_demos", args, session_id, work)
 
 
@@ -374,25 +384,39 @@ def _events(session_id: str) -> list[dict]:
     return [e for e in rows if e.get("session_id") == session_id]
 
 
-def _require_confirmation(session_id: str | None, analysis_run_id: str, budget: int) -> None:
-    """이 대화에서 사람이 이 분석에 대해 마지막으로 남긴 답이 "이 개수로 확정"일 때만 통과한다 (C5)."""
+def _confirmed_weights(detail: str) -> tuple[int, ...] | None:
+    found = WEIGHTS_RE.search(detail)
+    try:
+        return S.parse_weights(found.group(1) if found else "")
+    except ValueError:
+        return None
+
+
+def _require_confirmation(session_id: str | None, analysis_run_id: str, budget: int,
+                          weights: tuple[int, ...] | None) -> None:
+    """이 대화에서 사람이 이 분석에 대해 마지막으로 남긴 답이 "이 개수·가중치로 확정"일 때만 통과한다 (C5).
+    weights가 None이면 가중치는 보지 않는다 (전부 쓰는 경우)."""
     marks = [e for e in (_events(session_id) if session_id else [])
              if e.get("event") == "agent_log" and e.get("stage") == "approval" and e.get("run_id") == analysis_run_id]
     last = marks[-1] if marks else None
     found = CONFIRM_RE.search(last.get("detail", "")) if last and last.get("agent_event") == "approved" else None
-    if found and int(found.group(1)) == budget:
+    agreed = _confirmed_weights(last.get("detail", "")) if found else None
+    if found and int(found.group(1)) == budget and (weights is None or agreed == weights):
         return
     if not session_id:
         why = "대화 ID가 없어 사람의 확정 기록을 확인할 수 없습니다"
-    elif found:
+    elif found and int(found.group(1)) != budget:
         why = f"사람이 확정한 개수는 {found.group(1)}개인데 {budget}개를 요청했습니다"
+    elif found:
+        said = S.weights_text(agreed) if agreed else "읽을 수 없는 값"
+        why = f"사람이 확정한 가중치({said})와 요청한 가중치({S.weights_text(weights)})가 다릅니다"
     elif last:
         why = "사람이 확정하지 않았거나 취소했습니다"
     else:
         why = "이 분석에 대한 사람의 개수 확정 기록이 없습니다"
     write_event({"session_id": session_id, "tool": "select_demos", "event": "gate_refused",
                  "run_id": analysis_run_id, "budget": budget, "reason": why})
-    raise ValueError(f"{why}. 확인 화면에서 개수를 확정한 뒤에만 선별합니다")
+    raise ValueError(f"{why}. 확인 화면에서 개수와 가중치를 확정한 뒤에만 선별합니다")
 
 
 def _latest_tool_run(session_id: str, tool: str) -> str | None:

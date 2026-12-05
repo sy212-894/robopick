@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 
 from curation_tools import plans as P
+from curation_tools import select_demos as S
 from curation_tools import train_eval as T
 
 REPO = Path(__file__).resolve().parent.parent
@@ -35,6 +36,8 @@ def selects_all(plan: dict) -> bool:
 def kit_kinds(plan: dict) -> dict:
     if selects_all(plan):
         return {"curated": {**KINDS["curated"], "title": ALL_TITLE}}
+    if plan.get("weights"):
+        return {**KINDS, "curated": {**KINDS["curated"], "after": "결과 확인 (성공률, 근거 없음)"}}
     return KINDS
 
 
@@ -188,6 +191,11 @@ README_CHOICE = """1. 노트북 하나를 고른다
    - train_curated.ipynb : 고른 데이터로 1번 학습. 결과를 올리면 성공률과 근거(비슷한 실험 결과)를 보여 준다
    - train_compare.ipynb : 고른 데이터·같은 개수 무작위·전체 데이터를 각각 학습(약 3배 시간). 결과를 올리면 선별 효과를 판정한다"""
 
+README_CUSTOM = """1. 노트북 하나를 고른다 (선별 가중치를 바꿨음: {weights}. 이렇게 고른 학습 실험은 없다 → 근거 없음)
+   - train_curated.ipynb : 고른 데이터로 1번 학습. 결과를 올리면 성공률만 보여 준다
+   - train_compare.ipynb : 고른 데이터·같은 개수 무작위·전체 데이터를 각각 학습(약 3배 시간). 결과를 올리면 선별 효과를 판정한다
+     (이 선별이 나은지 확인하려면 이 노트북이 필요하다)"""
+
 README_ALL = """1. train_curated.ipynb 하나로 전체 데이터를 1번 학습한다 (선별하지 않았으므로 비교 노트북은 없다).
    결과를 올리면 성공률과 근거(비슷한 실험 결과)를 보여 준다"""
 
@@ -217,7 +225,13 @@ def build_kit(run_dir: Path) -> dict:
         files[info["file"]] = {"kind": kind, "title": info["title"], "runs": len(kit_jobs(plan, kind)),
                               "minutes": minutes * len(kit_jobs(plan, kind)), "after": info["after"]}
     (out / "train_settings.json").write_text(json.dumps(train_settings(plan), ensure_ascii=False, indent=1), encoding="utf-8")
-    (out / "README.txt").write_text(README.format(choice=README_ALL if selects_all(plan) else README_CHOICE, data=data_filename(plan),
+    if selects_all(plan):
+        choice = README_ALL
+    elif plan.get("weights"):
+        choice = README_CUSTOM.format(weights=S.weights_text(plan["weights"]))
+    else:
+        choice = README_CHOICE
+    (out / "README.txt").write_text(README.format(choice=choice, data=data_filename(plan),
                                                   fp=plan["fingerprint"], minutes=f"T4 GPU 예상 약 {minutes}분"), encoding="utf-8")
     data = run_dir / data_filename(plan)
     manifest = {"run_id": plan["run_id"], "fingerprint": plan["fingerprint"], "dataset": plan["dataset"]["name"],
