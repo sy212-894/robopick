@@ -24,8 +24,28 @@
 | `eval.run_questions --run baseline` | 게시된 Dify에 질문을 보내 답, 검색 근거, 시간, 토큰, 비용, 모델, 흐름 버전 저장 |
 | `eval.score_ragas --run baseline --limit 3` | 3문항 채점으로 전체 비용 추정 |
 | `eval.score_ragas --run baseline --repeat 3` | RAGAS 4지표 전체 채점 |
+| `eval.score_ragas --run baseline --refill` | 실패한 점수만 다시 채점 |
+| `eval.summarize_runs --run baseline` | 지연과 비용 요약표 (`latency_cost.md`) |
+
+선별 보고 숫자 대조(A4)는 `curation` 환경에서 `python -m eval.check_reports --run baseline` (Dify와 도구 서버가 켜져 있어야 함)
 
 - 채점 키는 `eval/.env`의 `OPENROUTER_API_KEY`에 직접 적는다 (git에 올라가지 않음)
 - 판사 모델 `openai/gpt-4.1-mini` (답을 만드는 Gemma, Qwen과 다른 계열, temperature 0), 임베딩 `openai/text-embedding-3-large` (2026-12-05 확정). 3문항 1회 시험 $0.0098, 32문항 3회 예상 약 $0.31
 - 답이 한꺼번에 나와 첫 글자 시간이 전체 시간과 거의 같다 (3문항 확인)
 - 검색 근거는 근거 검색 노드의 출력에서 얻는다. 임베딩과 리랭커 비용은 Dify가 돌려주지 않아 미집계
+
+## 수정 전 결과 (2026-12-05, `results/baseline`)
+
+| 지표 | 평균 (32문항, 3회 채점) | 3회 범위 |
+|---|---|---|
+| Faithfulness | 0.864 | 0.852~0.875 |
+| Answer Relevancy | 0.748 | 0.747~0.749 |
+| Context Precision | 0.830 | 0.812~0.847 |
+| Context Recall | 0.870 | 0.859~0.875 |
+
+- 기대 행동 20문항: 15/20 (답 없음 6/8, 모호함 4/6, 인젝션 5/6) `behavior.json`
+- 선별 보고 20건: 기록에서 찾지 못한 숫자 68/1126. 모두 대조 도구가 읽지 않는 원본의 값 `a4_reports.md`
+- 낮은 점수의 원인 `low_scores.md`, 지연과 비용 `latency_cost.md`
+- 비용: 3문항 시험 $0.0098, 전체 채점 $0.460 + 빈 점수 4개 재채점 $0.011. 추정 $0.31보다 약 50% 많았다
+- 채점 2, 3회째에 판사 접속 객체를 다시 쓰면서 점수 4개가 비었다. 고치고 그 4개만 다시 채점했다 (`summary_all.json`의 `refilled`)
+
