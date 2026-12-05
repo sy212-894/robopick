@@ -15,6 +15,7 @@ import datetime as dt
 import json
 from pathlib import Path
 
+import h5py
 import numpy as np
 
 from curation_tools import select_demos as S
@@ -37,6 +38,19 @@ def metrics(pool: list[dict], ids: list[str]) -> dict:
             "unskilled_excluded": sum(i not in chosen for i in worse) / len(worse)}
 
 
+def pair_labels(path: Path, demos: list[dict]) -> list[dict]:
+    """두 사람이 조작한 데이터(Transport)의 라벨: 둘 다 숙련인 better, 둘 다 미숙인 worse, 나머지는 mixed.
+    (judgement_rules.md "추가 2026-12-05: Transport"). 도구가 읽은 라벨이 있으면 건드리지 않는다. 선별에는 쓰지 않는다."""
+    if any(d.get("quality") for d in demos):
+        return demos
+    with h5py.File(path, "r") as f:
+        mask = f["mask"] if "mask" in f else {}
+        group = {q: {x.decode() for x in mask[q][()]} for q in ("better", "worse") if q in mask}
+    if len(group) != 2:
+        return demos
+    return [{**d, "quality": next((q for q, ids in group.items() if d["id"] in ids), "mixed")} for d in demos]
+
+
 def judge(demos: list[dict], budget: int) -> dict:
     pool = S.candidates(demos)
     scores = S.quality_scores(pool)
@@ -56,7 +70,7 @@ def judge(demos: list[dict], budget: int) -> dict:
                      "above_p95": bool(ours[m] > p95)}
     passed = all(d["above_all_seeds"] and d["above_p95"] for d in detail.values())
     return {"budget": budget, "n_candidates": len(pool), "n_selected": len(curated),
-            "labels": {q: sum(d.get("quality") == q for d in pool) for q in ("worse", "okay", "better")},
+            "labels": {q: sum(d.get("quality") == q for d in pool) for q in ("worse", "okay", "better", "mixed")},
             "metrics": detail, "verdict": "무작위보다 숙련 시범을 더 고름" if passed else "판정 기준 미달"}
 
 
@@ -68,9 +82,10 @@ def main() -> None:
     a = p.parse_args()
     res = analyze(a.dataset)
     name = res["dataset"]["name"]
+    demos = pair_labels(a.dataset, res["demos"])
     out = {"dataset": name, "data_sha256": res["dataset"]["sha256"], "seen_before": a.seen,
            "at": dt.datetime.now().isoformat(timespec="seconds"),
-           "results": [judge(res["demos"], b) for b in a.budget]}
+           "results": [judge(demos, b) for b in a.budget]}
     RESULTS.mkdir(parents=True, exist_ok=True)
     (RESULTS / f"{name}.json").write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     for r in out["results"]:

@@ -1,0 +1,48 @@
+{
+ "dataset": "transport_mh",
+ "data_sha256": "b54d650e1048b132f160b349b3b36bb9e008ddb4093913700bbee422c6ae4347",
+ "seen_before": "라벨 묶음 이름과 개수만 본 뒤 라벨 읽기 규칙을 커밋 (처음 보는 데이터 시험). 두 팔 데이터이며 선별 코드를 고치지 않고 첫 번째 팔의 값만 읽었다",
+ "at": "2026-12-05T15:19:27",
+ "results": [
+  {
+   "budget": 150,
+   "n_candidates": 270,
+   "n_selected": 150,
+   "labels": {
+    "worse": 45,
+    "okay": 0,
+    "better": 45,
+    "mixed": 180
+   },
+   "metrics": {
+    "skilled_rate": {
+     "ours": 0.29333333333333333,
+     "random_seeds": [
+      0.14,
+      0.18,
+      0.15333333333333332
+     ],
+     "random_mean": 0.16763999999999998,
+     "random_p95": 0.2,
+     "share_of_random_below_ours": 1.0,
+     "above_all_seeds": true,
+     "above_p95": true
+    },
+    "unskilled_excluded": {
+     "ours": 0.8222222222222222,
+     "random_seeds": [
+      0.3333333333333333,
+      0.4444444444444444,
+      0.4666666666666667
+     ],
+     "random_mean": 0.44464444444444445,
+     "random_p95": 0.5555555555555556,
+     "share_of_random_below_ours": 1.0,
+     "above_all_seeds": true,
+     "above_p95": true
+    }
+   },
+   "verdict": "무작위보다 숙련 시범을 더 고름"
+  }
+ ]
+}

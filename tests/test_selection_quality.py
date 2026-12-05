@@ -30,3 +30,17 @@ def test_no_labels_is_an_error():
     pool = [{**d, "quality": None} for d in demos()]
     with pytest.raises(ValueError):
         Q.metrics(pool, ["demo_0"])
+
+
+def test_pair_labels_use_only_pure_groups(tmp_path):
+    import h5py
+    import numpy as np
+
+    path = tmp_path / "t.hdf5"
+    with h5py.File(path, "w") as f:
+        f.create_dataset("mask/better", data=np.array(["demo_0"], dtype="S8"))
+        f.create_dataset("mask/worse", data=np.array(["demo_1"], dtype="S8"))
+    out = Q.pair_labels(path, [{"id": f"demo_{i}"} for i in range(3)])
+    assert [d["quality"] for d in out] == ["better", "worse", "mixed"]
+    kept = [{"id": "demo_0", "quality": "okay"}]
+    assert Q.pair_labels(path, kept) is kept
