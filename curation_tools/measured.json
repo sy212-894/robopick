@@ -1,0 +1,7 @@
+{
+ "gpu_name": "Tesla T4",
+ "gpu_memory_peak_mb": 297,
+ "dataset": "lift_mh",
+ "method": "확인 학습",
+ "source": "results/lift_mh_0a5014514363053b_confirm_kaggle.json"
+}

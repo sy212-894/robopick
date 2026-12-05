@@ -17,12 +17,13 @@ SMALL = 60  # 항상 보여 주는 작은 선택지. 이 개수 이하는 평가
 MIN_BUDGET = 10
 TIME_NOTE = "시간은 예상이며 실제와 다를 수 있습니다 (Kaggle T4 GPU 기준)."
 # (정식, 빠른 시험, 확인 학습) 묶음 하나의 예상 분
-METHOD_MINUTES = {"can": (25, 13, 10), "square": (38, 20, 16)}
-SMALL_FORMAL = {"can": 38, "square": 38}
+# Lift의 확인 학습 7분은 Kaggle T4 실측(설치 포함 3묶음 약 21분, 2026-12-05). 정식·빠른 시험은 재지 않아 Can의 예상을 쓴다
+METHOD_MINUTES = {"can": (25, 13, 10), "square": (38, 20, 16), "lift": (25, 13, 7)}
+SMALL_FORMAL = {"can": 38, "square": 38, "lift": 38}
 
 
 def _family(dataset: str) -> str:
-    return "square" if dataset == "square_mh" else "can"
+    return {"square_mh": "square", "lift_mh": "lift"}.get(dataset, "can")
 
 
 def method_minutes(dataset: str, budget: int) -> tuple[int, int, int]:
@@ -98,8 +99,8 @@ def methods(dataset: str, budget: int = E.DEFAULT_BUDGET) -> list[dict]:
     epochs, early = c["num_epochs"], c["early_eval_epoch"]
     formal, quick, confirm = method_minutes(dataset, budget)
     rows = [("formal", "정식", epochs, f"{early} epoch에서 30번, 마지막에 100번", formal, "판정에 쓰는 학습"),
-            ("quick", "빠른 시험", epochs, "마지막에만 30번", quick, "시험이 적어 오차가 큼 (키트에 추가 예정)"),
-            ("confirm", "확인 학습", early, "마지막에 30번", confirm, "돌아가는지 확인용, 판정 안 함, 근거 없음 (키트에 추가 예정)")]
+            ("quick", "빠른 시험", epochs, "마지막에만 30번", quick, "train_quick.ipynb · 시험이 적어 오차가 큼, 5%p 하락 판정 안 함"),
+            ("confirm", "확인 학습", early, "마지막에 30번", confirm, "train_confirm.ipynb · 돌아가는지 확인용, 판정 안 함, 근거 없음")]
     return [{"key": k, "title": t, "epochs": e, "evals": v, "minutes": m, "compare_minutes": m * 3, "note": n}
             for k, t, e, v, m, n in rows]
 
@@ -110,4 +111,14 @@ def methods_md(dataset: str, budget: int) -> str:
     lines += [f"| {m['title']} | {m['epochs']} epoch | {m['evals']} | 약 {m['minutes']}분 | 약 {m['compare_minutes']}분 | {m['note']} |"
               for m in methods(dataset, budget)]
     small = " 개수가 적으면 성공률이 낮아 시험이 길어질 수 있습니다." if budget <= SMALL else ""
-    return "\n".join(lines + ["", TIME_NOTE + small])
+    lines += ["", TIME_NOTE + small + " 확인 학습의 3묶음 시간은 60개·고른 개수·전체 기준이며, 추천 개수가 따로 있으면 묶음이 하나 늘어납니다."]
+    note = no_evidence_note(dataset)
+    return "\n".join(lines + (["", note] if note else []))
+
+
+def no_evidence_note(dataset: str, doc: dict | None = None) -> str:
+    """학습 실험이 하나도 없는 데이터에 항상 붙이는 안내 (확인 카드, 보고, 키트 사용법)."""
+    if any(r["dataset"] == dataset for r in (doc or E.load())["rows"]):
+        return ""
+    return ("**근거 없음: 이 데이터는 학습 실험이 없습니다.** 먼저 확인 학습 노트북(train_confirm.ipynb)으로 학습이 돌아가는지 확인하세요 "
+            "(판정은 하지 않습니다). 시뮬레이터가 없는 실제 로봇 데이터는 성공률을 잴 수 없습니다.")

@@ -187,3 +187,27 @@ def test_changed_weights_say_no_evidence_everywhere():
     res = [{"kind": "effect", "title": "선별 효과 판정", "dataset": "can_mh", "budget": 135, "epoch": 400, "rates": {},
             "evidence": {"status": "custom_weights", "rows": []}, "note": "근거 없음"}]
     assert "근거 없음" in run("res_md", res=res)["md"]
+
+
+def test_quick_and_confirm_notebooks_are_listed_with_their_limits():
+    kit4 = [{"status": "ok", "run_id": "R-1", "fingerprint": "abc", "minutes_per_run": 25, "data_file": {},
+             "confirm": {"epoch": 200, "eval_n": 30, "sets": {"curated_60": 60, "curated_150": 150, "train": 270}},
+             "no_evidence_note": "**근거 없음: 이 데이터는 학습 실험이 없습니다.**",
+             "kit_files": {"train_curated.ipynb": {"title": "선별 데이터로 학습", "runs": 1, "minutes": 25, "after": "결과 확인"},
+                           "train_quick.ipynb": {"title": "빠른 시험", "runs": 1, "minutes": 13, "compare_minutes": 39, "after": "빠른 시험 결과"},
+                           "train_confirm.ipynb": {"title": "확인 학습", "runs": 3, "minutes": 30, "after": "확인용 결과 (판정 아님)"}}}]
+    k = run("kit_md", kit=kit4, sel=[{"budget": {"demos": 150}, "evidence": {"status": "no_evidence", "rows": []}}], pend=[{}])
+    assert "train_quick.ipynb" in k["md"] and "예상 약 39분" in k["md"] and "선별 60개, 선별 150개, 전체 270개" in k["md"]
+    assert "## 근거 없음" in k["md"] and "results_confirm_abc.json" in k["md"] and "노트북 3종" in k["brief"]
+
+
+def test_quick_and_confirm_results_are_shown_without_a_verdict_on_the_drop():
+    quick = [{"kind": "quick", "title": "빠른 시험", "dataset": "can_mh", "budget": 135, "epoch": 400, "rates": {},
+              "differences": [{"label": "선별 − 전체", "diff": -0.03, "ci95": [-0.2, 0.1], "text": "구분할 수 없음"}],
+              "resources": {"gpu_memory_peak_mb": 1500, "gpu_name": "Tesla T4"}, "note": "시험이 30번"}]
+    md = run("res_md", res=quick)["md"]
+    assert "-3.0%p" in md and "구분할 수 없음" in md and "1500MB" in md and "하락 기준 충족" not in md
+    conf = [{"kind": "confirm", "title": "확인용, 판정 아님", "dataset": "lift_mh", "budget": None, "epoch": 200,
+             "rates": {"선별 60개": {"rate": 0.1, "success": 3, "rollouts": 30, "ci95": [0.03, 0.26]}}, "note": "판정하지 않음"}]
+    md = run("res_md", res=conf)["md"]
+    assert "확인용, 판정 아님" in md and "선별 60개" in md and "None" not in md and "판정**" not in md

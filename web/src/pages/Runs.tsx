@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import PageHead from '../components/PageHead'
+import ResultUpload from '../components/ResultUpload'
 import { getRun, getRuns, postCheck, type RunEvent, type RunRow } from '../lib/api'
 import { useApi } from '../lib/fmt'
 
@@ -98,6 +99,10 @@ function Detail({ row }: { row: RunRow }) {
   const human = ev.filter(isHuman).length
   const gantt = ev.filter((e) => e.event === 'tool_end' || isHuman(e))
   const listed = ev.map((e) => ({ e, what: describe(e) })).filter((x) => x.what !== null)
+  // 학습 키트를 만든 대화에는 결과 올리기를 둔다 (학습은 몇십 분 뒤에 끝나서, 선별 화면을 닫은 뒤에도 올릴 수 있어야 한다)
+  const hasKit = ev.some((e) => e.event === 'kit')
+  const confirmed = ev.filter((e) => e.event === 'agent_log').map((e) => /가중치 \[([^\]]*)\]/.exec(e.detail ?? '')?.[1]).filter(Boolean).pop()
+  const reweighted = !!confirmed && new Set(confirmed.split(',')).size > 1
   const msgCls = msg?.kind === 'ok' ? 'bg-ok-soft text-ok-ink' : msg?.kind === 'warn' ? 'bg-warn-soft text-warn-ink' : 'bg-paper text-body'
 
   return (
@@ -180,6 +185,11 @@ function Detail({ row }: { row: RunRow }) {
       {msg && (
         <div role="status" className={`mt-3.5 rounded-md px-3.5 py-3 text-[13px] ${msgCls}`}>
           {msg.text}
+        </div>
+      )}
+      {hasKit && (
+        <div className="mt-6">
+          <ResultUpload key={row.session_id} sid={row.session_id} reweighted={reweighted} />
         </div>
       )}
     </section>
