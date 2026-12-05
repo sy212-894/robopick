@@ -111,9 +111,18 @@ def judge(doc: dict, runs_root: Path) -> dict:
     # 빠른 시험은 시험 수가 달라 우리 실험과 "같은 계획"이라고 하지 않고, 비슷한 실험만 나란히 둔다
     same = [] if doc["mode"] == "quick" else [r for r in ev["rows"] if _same_selection(plan, _row_plan(r, runs_root))]
     out["evidence"] = {"status": ev["status"], "same_plan": bool(same),
-                       "rows": [{k: r.get(k) for k in ("dataset", "budget", "experiment", "rates", "gain_vs_random", "drop_vs_full")}
-                                for r in ev["rows"]],
+                       "rows": [_shown_row(r, plan["config"].get("rollout_horizon")) for r in ev["rows"]],
                        "reproduce": [m for r in same for m in _seed_match(runs, r, runs_root, final)]}
+    return out
+
+
+def _shown_row(r: dict, horizon: int | None) -> dict:
+    """사용자 결과 옆에 보여 줄 우리 행. 시험 길이가 다르면 그 사실을 붙인다."""
+    out = {k: r.get(k) for k in ("dataset", "budget", "experiment", "rates", "gain_vs_random", "drop_vs_full")}
+    out.update({k: r[k] for k in ("conditions", "previous", "notice") if r.get(k)})
+    ours = (r.get("conditions") or {}).get("horizon")
+    if ours and horizon and ours != horizon:
+        out["differs"] = f"시험 조건이 다름 (우리 {ours} step, 올린 결과 {horizon} step)"
     return out
 
 

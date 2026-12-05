@@ -32,3 +32,6 @@ gbrain embed --stale --catch-up
 
 ## 남은 것
 - 6-3: B1 Square, B2 Lift의 시드 1~3 결과가 모두 모이면 판정을 근거표, 웹, 이력에 반영
+- 6-3 준비 (2026-12-06, 남은 결과를 보기 전): 반영 규칙을 [judgement_rules.md](../specs/01_baseline/judgement_rules.md)에 적고 코드를 넣었다 (`tests/test_evidence_stage2.py`). 지금 근거표의 행은 바뀌지 않는다
+- 결과가 모이면: 결과 파일 3개를 `results/stage2/b1/`(Lift는 `b2/`)에 넣고 `python -m curation_tools.evidence --build`. 그 뒤 웹의 Square 설명 페이지(숫자가 화면에 직접 적혀 있다)와 gbrain 이력을 고친다
+- 달라지는 문장: 하락 기준만으로 추천하는 Can 135는 추천 이유에 "무작위로 고른 것보다 낫다고는 확인되지 않음"이 붙는다
