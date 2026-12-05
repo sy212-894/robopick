@@ -1,4 +1,4 @@
-"""curation-tools MCP 서버: suggest_datasets, analyze_data, recommend_budget, pending_analysis, select_demos, review_selection, build_kit,
+"""curation-tools MCP 서버: check_input, suggest_datasets, analyze_data, recommend_budget, pending_analysis, select_demos, review_selection, build_kit,
 judge_results, train_evaluate, verify_report, log_event를 Dify 같은 MCP 클라이언트에 도구로 제공한다.
 
 - 주소: http://127.0.0.1:8800/mcp (Dify 컨테이너에서는 http://host.docker.internal:8800/mcp)
@@ -26,6 +26,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from curation_tools import analyze as A
 from curation_tools import check_report as C
 from curation_tools import evidence as E
+from curation_tools import intake as I
 from curation_tools import judge as J
 from curation_tools import kit as K
 from curation_tools import review as R
@@ -121,6 +122,35 @@ def _traced(tool: str, args: dict, session_id: str | None, fn: Callable[[], dict
     return result
 
 
+def _data_path(dataset: str, file_name: str | None) -> Path:
+    if file_name:
+        return _upload_path(file_name)
+    known = _datasets()
+    if dataset not in known:
+        raise ValueError(f"알 수 없는 dataset: {dataset!r}. 사용 가능: {sorted(known)}")
+    return known[dataset]
+
+
+def _intake(path: Path, session_id: str | None) -> dict:
+    """접수 점검을 하고 결과를 기록한다."""
+    report = I.check(path)
+    write_event({"session_id": session_id, "tool": "check_input", "event": "intake", "supported": report["supported"],
+                 "file": path.name, "codes": [p["code"] for p in report["problems"]], "message_md": report["message_md"]})
+    return report
+
+
+@mcp.tool()
+def check_input(dataset: str = "can_mh", file_name: str | None = None, session_id: str | None = None) -> dict[str, Any]:
+    """데이터가 지원 범위인지 분석 전에 점검한다 (로봇 종류, 형식, 필수 항목, 행동 구성, 작업).
+
+    dataset: 데이터셋 이름 (analyze_data와 같다). file_name: 올린 파일 이름 (선택, 주면 dataset 대신).
+    반환: supported(true/false), problems(걸린 것마다 이유와 대안), warnings, info, message_md(사용자에게 그대로 보여줄 안내).
+    """
+    _check_session(session_id)
+    path = _data_path(dataset, file_name)
+    return _traced("check_input", {"dataset": dataset, "file_name": file_name}, session_id, lambda: _intake(path, session_id))
+
+
 @mcp.tool()
 def analyze_data(dataset: str = "can_mh", grid: int = 3, file_name: str | None = None,
                  session_id: str | None = None) -> dict[str, Any]:
@@ -134,23 +164,23 @@ def analyze_data(dataset: str = "can_mh", grid: int = 3, file_name: str | None =
     session_id: 같은 대화의 호출을 묶는 ID (선택). Dify에서는 대화 ID를 넣는다.
     반환: run_id, 조건별 통계, 진단(diagnosis: 위치 편중과 부족한 칸, 수집 계획, 거의 같은 시범 쌍), 추천 개수(recommend).
     시범 목록과 숙련도 라벨은 포함하지 않는다.
+    먼저 접수 점검(check_input)을 한다. 지원하지 않는 데이터면 분석하지 않고 status "unsupported"와 안내(message_md)를 돌려준다.
     """
     _check_session(session_id)
-    if file_name:
-        path = _upload_path(file_name)
-    else:
-        known = _datasets()
-        if dataset not in known:
-            raise ValueError(f"알 수 없는 dataset: {dataset!r}. 사용 가능: {sorted(known)}")
-        path = known[dataset]
+    path = _data_path(dataset, file_name)
     if not 2 <= grid <= 5:
         raise ValueError("grid는 2~5 사이여야 한다")
 
     def work() -> dict:
+        report = _intake(path, session_id)
+        if not report["supported"]:
+            return {"status": "unsupported", "run_id": None, "problems": report["problems"], "message_md": report["message_md"]}
         out = A.run(path, out_root=RUNS_ROOT, grid=grid, run_id=_new_run_id("analyze"))
         summary = json.loads((out / "analysis_summary.json").read_text(encoding="utf-8"))
         rec = E.recommend(summary["dataset"]["name"])
         summary["recommend"] = {k: rec[k] for k in ("budget", "basis", "reason")}
+        if report["warnings"]:
+            summary["intake_warnings"] = report["warnings"]
         return summary
 
     return _traced("analyze_data", {"dataset": dataset, "grid": grid, "file_name": file_name}, session_id, work)
@@ -200,21 +230,29 @@ def pending_analysis(budget: int = 0, since_ts: float = 0, session_id: str | Non
 
     budget: 사용자가 요청 문장에서 말한 개수 (0이면 말하지 않음).
     since_ts: 이번 차례가 시작된 시각 (유닉스 초). 이전 차례의 분석으로 개수 확인을 다시 묻지 않게 한다.
-    반환: status "pending"(진단, 추천 개수와 이유, 기본 개수, 기본 개수의 근거, 규칙 점검) 또는 "none".
+    반환: status "pending"(진단, 추천 개수와 이유, 기본 개수, 기본 개수의 근거, 규칙 점검, 접수 점검의 주의),
+    "unsupported"(접수 점검에서 막힘, 안내 message_md) 또는 "none".
     """
     _check_session(session_id)
 
     def work() -> dict:
-        last, picked = None, False
+        last, picked, blocked, warnings = None, False, None, []
         if session_id and EVENTS_PATH.exists():
             for line in EVENTS_PATH.read_text(encoding="utf-8").splitlines():
                 e = json.loads(line)
-                if e.get("session_id") != session_id or e.get("event") != "tool_end":
+                if e.get("session_id") != session_id:
+                    continue
+                if e.get("event") == "intake" and _ts(e) >= since_ts - 5:
+                    blocked = None if e["supported"] else e
+                    warnings = e["message_md"].split("\n")[1:] if e["supported"] else []
+                if e.get("event") != "tool_end":
                     continue
                 if e.get("tool") == "analyze_data" and e.get("run_id") and _ts(e) >= since_ts - 5:
-                    last, picked = e["run_id"], False
+                    last, picked, blocked = e["run_id"], False, None
                 elif e.get("tool") == "select_demos" and last:
                     picked = True
+        if blocked:  # 이번 차례의 마지막 점검에서 막혔으면 그 안내를 그대로 보여 준다
+            return {"status": "unsupported", "message_md": blocked["message_md"], "codes": blocked["codes"]}
         if not last or picked:
             return {"status": "none"}
         summary = json.loads((_run_dir(last) / "analysis_summary.json").read_text(encoding="utf-8"))
@@ -224,7 +262,7 @@ def pending_analysis(budget: int = 0, since_ts: float = 0, session_id: str | Non
         return {"status": "pending", "run_id": last, "dataset": name, "n_candidates": summary["dataset"].get("n_candidates"),
                 "split_note": summary["dataset"].get("split_note"), "diagnosis": summary.get("diagnosis"),
                 "recommend": {k: rec[k] for k in ("budget", "basis", "reason")}, "requested": budget or None,
-                "default_budget": default, "lookup": E.lookup(name, default), "rule_check": summary.get("rule_check")}
+                "default_budget": default, "lookup": E.lookup(name, default), "rule_check": summary.get("rule_check"), "intake_warnings": warnings}
 
     return _traced("pending_analysis", {"budget": budget}, session_id, work)
 

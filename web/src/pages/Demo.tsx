@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Markdown from '../components/Markdown'
-import { getDoc, postResult, type Judgement } from '../lib/api'
+import { getDoc, postResult, type Intake, type Judgement } from '../lib/api'
 import { pct, pp, signed } from '../lib/fmt'
 import { streamSSE, type DifyEvent } from '../lib/sse'
 
@@ -808,11 +808,13 @@ function EvidencePanel({ docs }: { docs: Evidence[] }) {
 function DataUpload({ disabled, onUploaded }: { disabled: boolean; onUploaded: (name: string) => void }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [intake, setIntake] = useState<Intake | null>(null)
   const onFile = async (f: File | undefined) => {
     if (!f) return
     setMsg(null)
+    setIntake(null)
     if (!f.name.toLowerCase().endsWith('.hdf5')) {
-      setMsg({ ok: false, text: 'robomimic 형식의 .hdf5 파일을 골라 주세요' })
+      setMsg({ ok: false, text: '지원하지 않는 형식입니다. 대안: robomimic 형식의 .hdf5 (low_dim) 파일을 골라 주세요' })
       return
     }
     // 서버는 영문·숫자·_.- 이름만 받는다. 다른 글자는 _로 바꾼다
@@ -822,7 +824,14 @@ function DataUpload({ disabled, onUploaded }: { disabled: boolean; onUploaded: (
       const r = await fetch(`/api/data?name=${encodeURIComponent(name + '.hdf5')}`, { method: 'POST', body: f })
       const j = await r.json()
       if (!r.ok) throw new Error(j?.detail ?? `올리기 실패 ${r.status}`)
-      setMsg({ ok: true, text: `올림: ${j.file_name} (${j.size_mb}MB, 시범 ${j.n_demos}개). 요청을 보내면 이 파일을 분석합니다` })
+      const report = j.support as Intake
+      setIntake(report)
+      const head = `올림: ${j.file_name} (${j.size_mb}MB, 시범 ${j.n_demos}개).`
+      if (!report.supported) {
+        setMsg({ ok: false, text: `${head} 접수 점검에서 막혀 선별할 수 없습니다` })
+        return
+      }
+      setMsg({ ok: true, text: `${head} 접수 점검을 통과했습니다. 요청을 보내면 이 파일을 분석합니다` })
       onUploaded(j.file_name)
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message })
@@ -837,6 +846,17 @@ function DataUpload({ disabled, onUploaded }: { disabled: boolean; onUploaded: (
         <input type="file" accept=".hdf5" className="sr-only" disabled={disabled || busy} onChange={(e) => onFile(e.target.files?.[0])} />
       </label>
       {msg && <span role="status" className={`text-[13px] ${msg.ok ? 'text-ok-ink' : 'text-danger'}`}>{msg.text}</span>}
+      {intake && !intake.supported && (
+        <ul aria-label="접수 점검 결과" className="m-0 flex w-full list-none flex-col gap-2 rounded-md border border-[#e8b4ad] bg-white p-3.5 text-[13px]">
+          {intake.problems.map((p) => (
+            <li key={p.reason}>
+              <div className="text-danger">{p.reason}</div>
+              <div className="text-body">대안: {p.alternative}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {intake?.supported && intake.warnings.map((w) => <p key={w} className="m-0 w-full text-[13px] text-warn-ink">주의: {w}</p>)}
     </div>
   )
 }

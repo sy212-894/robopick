@@ -677,6 +677,20 @@ workflow:
       targetHandle: target
       type: custom
       zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        iteration_id: null
+        loop_id: null
+        sourceType: if-else
+        targetType: answer
+      id: route-unsupported-ans_unsupported
+      source: route
+      sourceHandle: unsupported
+      target: ans_unsupported
+      targetHandle: target
+      type: custom
+      zIndex: 0
     nodes:
     - data:
         context:
@@ -1908,30 +1922,35 @@ workflow:
       zIndex: 0
     - data:
         code: "def main(pend: list) -> dict:\n    p = pend[0] if pend else {}\n  \
-          \  if p.get(\"status\") != \"pending\":\n        return {\"status\": \"\
-          none\", \"run_id\": \"\", \"dataset\": \"\", \"default_budget\": \"0\",\
-          \ \"diag_md\": \"\", \"plan_md\": \"\", \"summary_md\": \"\"}\n    d = p.get(\"\
-          diagnosis\") or {}\n    cov = d.get(\"coverage\") or {}\n    dup = d.get(\"\
-          duplicates\") or {}\n    rec = p.get(\"recommend\") or {}\n    lines = [f\"\
-          **데이터** {p.get('dataset')} · 선별 후보 {p.get('n_candidates')}개\"]\n    if p.get(\"\
-          split_note\"):\n        lines.append(f\"- {p['split_note']}\")\n    lines.append(\"\
-          \")\n    lines.append(\"**진단** (선별 전에 보는 정보, 선별 방법은 바꾸지 않음)\")\n    low\
-          \ = cov.get(\"low_cells\") or []\n    if low:\n        lines.append(f\"\
-          - 위치 편중: 같은 넓이 칸 평균 {cov.get('mean')}개, 평균의 절반 미만인 칸 {len(low)}개\")\n  \
-          \      lines.append(\"\")\n        lines.append(\"| 칸 | x 범위 (m) | y 범위\
-          \ (m) | 시범 수 | 더 모을 개수 |\")\n        lines.append(\"|---|---|---|---|---|\"\
-          )\n        for c in low:\n            lines.append(f\"| {c['cell']} | {c['x'][0]}~{c['x'][1]}\
-          \ | {c['y'][0]}~{c['y'][1]} | {c['count']} | {c['need']} |\")\n        lines.append(\"\
-          \")\n        lines.append(\"수집 계획은 평균 수준까지 더 모을 개수이며, 이렇게 모으면 성공률이 오르는지는\
-          \ 실험하지 않았습니다.\")\n    else:\n        lines.append(f\"- 위치 편중: 같은 넓이 칸 평균\
-          \ {cov.get('mean')}개, 부족한 칸 없음\")\n    n_dup = dup.get(\"n_pairs\", 0)\n\
-          \    closest = dup.get(\"closest_m\")\n    closest_txt = f\", 가장 가까운 쌍 {closest\
-          \ * 100:.1f}cm\" if isinstance(closest, (int, float)) else \"\"\n    lines.append(f\"\
-          - 거의 같은 시범(궤적 평균 거리 2cm 미만): {n_dup}쌍{closest_txt}\")\n    lines.append(\"\
-          \")\n    if rec.get(\"budget\"):\n        lines.append(f\"**추천 개수 {rec['budget']}개**:\
-          \ {rec.get('reason')}\")\n    else:\n        lines.append(f\"**추천 개수 없음**:\
-          \ {rec.get('reason')}\")\n    low_names = \", \".join(x[\"cell\"] for x\
-          \ in low)\n    summary = [f\"**진단 요약** · {p.get('dataset')} · 선별 후보 {p.get('n_candidates')}개\"\
+          \  if p.get(\"status\") == \"unsupported\":\n        # 접수 점검에서 막힘: 도구(코드)가\
+          \ 만든 안내를 그대로 답한다\n        return {\"status\": \"unsupported\", \"run_id\"\
+          : \"\", \"dataset\": \"\", \"default_budget\": \"0\", \"diag_md\": p.get(\"\
+          message_md\", \"\"), \"plan_md\": \"\", \"summary_md\": \"\"}\n    if p.get(\"\
+          status\") != \"pending\":\n        return {\"status\": \"none\", \"run_id\"\
+          : \"\", \"dataset\": \"\", \"default_budget\": \"0\", \"diag_md\": \"\"\
+          , \"plan_md\": \"\", \"summary_md\": \"\"}\n    d = p.get(\"diagnosis\"\
+          ) or {}\n    cov = d.get(\"coverage\") or {}\n    dup = d.get(\"duplicates\"\
+          ) or {}\n    rec = p.get(\"recommend\") or {}\n    lines = [f\"**데이터** {p.get('dataset')}\
+          \ · 선별 후보 {p.get('n_candidates')}개\"]\n    if p.get(\"split_note\"):\n \
+          \       lines.append(f\"- {p['split_note']}\")\n    lines.extend(w for w\
+          \ in p.get(\"intake_warnings\") or [])\n    lines.append(\"\")\n    lines.append(\"\
+          **진단** (선별 전에 보는 정보, 선별 방법은 바꾸지 않음)\")\n    low = cov.get(\"low_cells\"\
+          ) or []\n    if low:\n        lines.append(f\"- 위치 편중: 같은 넓이 칸 평균 {cov.get('mean')}개,\
+          \ 평균의 절반 미만인 칸 {len(low)}개\")\n        lines.append(\"\")\n        lines.append(\"\
+          | 칸 | x 범위 (m) | y 범위 (m) | 시범 수 | 더 모을 개수 |\")\n        lines.append(\"\
+          |---|---|---|---|---|\")\n        for c in low:\n            lines.append(f\"\
+          | {c['cell']} | {c['x'][0]}~{c['x'][1]} | {c['y'][0]}~{c['y'][1]} | {c['count']}\
+          \ | {c['need']} |\")\n        lines.append(\"\")\n        lines.append(\"\
+          수집 계획은 평균 수준까지 더 모을 개수이며, 이렇게 모으면 성공률이 오르는지는 실험하지 않았습니다.\")\n    else:\n\
+          \        lines.append(f\"- 위치 편중: 같은 넓이 칸 평균 {cov.get('mean')}개, 부족한 칸 없음\"\
+          )\n    n_dup = dup.get(\"n_pairs\", 0)\n    closest = dup.get(\"closest_m\"\
+          )\n    closest_txt = f\", 가장 가까운 쌍 {closest * 100:.1f}cm\" if isinstance(closest,\
+          \ (int, float)) else \"\"\n    lines.append(f\"- 거의 같은 시범(궤적 평균 거리 2cm 미만):\
+          \ {n_dup}쌍{closest_txt}\")\n    lines.append(\"\")\n    if rec.get(\"budget\"\
+          ):\n        lines.append(f\"**추천 개수 {rec['budget']}개**: {rec.get('reason')}\"\
+          )\n    else:\n        lines.append(f\"**추천 개수 없음**: {rec.get('reason')}\"\
+          )\n    low_names = \", \".join(x[\"cell\"] for x in low)\n    summary =\
+          \ [f\"**진단 요약** · {p.get('dataset')} · 선별 후보 {p.get('n_candidates')}개\"\
           ,\n               f\"- 위치 편중: 부족한 칸 {len(low)}개\" + (f\" ({low_names})\"\
           \ if low else \"\"),\n               f\"- 거의 같은 시범: {n_dup}쌍{closest_txt}\"\
           ,\n               f\"- 추천 개수: {rec['budget']}개. {rec.get('reason')}\" if\
@@ -2001,6 +2020,17 @@ workflow:
           - comparison_operator: is
             id: c_pend
             value: pending
+            varType: string
+            variable_selector:
+            - diag
+            - status
+        - case_id: unsupported
+          id: unsupported
+          logical_operator: and
+          conditions:
+          - comparison_operator: is
+            id: c_unsupported
+            value: unsupported
             varType: string
             variable_selector:
             - diag
@@ -2788,6 +2818,26 @@ workflow:
       positionAbsolute:
         x: 1240
         y: 480
+      selected: false
+      sourcePosition: null
+      targetPosition: null
+      type: custom
+      width: 241
+      zIndex: 0
+    - data:
+        answer: '{{#diag.diag_md#}}'
+        selected: false
+        title: 답변 (지원하지 않는 데이터)
+        type: answer
+        variables: []
+      height: 101
+      id: ans_unsupported
+      position:
+        x: 3900
+        y: 600
+      positionAbsolute:
+        x: 3900
+        y: 600
       selected: false
       sourcePosition: null
       targetPosition: null

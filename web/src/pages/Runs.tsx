@@ -38,6 +38,8 @@ function describe(e: RunEvent): string | null {
       return `학습 키트 만듦 · 계획 ${e.detail}`
     case 'judged':
       return '사용자가 올린 학습 결과 판정'
+    case 'intake':
+      return `접수 점검 ${e.detail ?? ''}`
     case 'agent_log':
       return e.detail ?? '에이전트 기록'
     default:
