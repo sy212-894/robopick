@@ -49,3 +49,8 @@
 - 비용: 3문항 시험 $0.0098, 전체 채점 $0.460 + 빈 점수 4개 재채점 $0.011. 추정 $0.31보다 약 50% 많았다
 - 채점 2, 3회째에 판사 접속 객체를 다시 쓰면서 점수 4개가 비었다. 고치고 그 4개만 다시 채점했다 (`summary_all.json`의 `refilled`)
 
+## 수정 후 결과 (2026-12-05, `results/after`, `results/holdout-after`)
+
+전후 비교와 남은 문제는 [results/after/comparison.md](results/after/comparison.md). 요약: RAGAS 0.953/0.800/0.852/0.932, 행동 19/20, 보고 숫자 미확인 0, 확인 카드까지 17.1초.
+
+새 질문 `holdout.jsonl` 20문항(T01~T20)은 흐름을 고치기 전에 커밋했다. `--questions eval/holdout.jsonl`로 실행한다.
