@@ -55,6 +55,37 @@ def run_notebook(nb: dict, tmp_path: Path, success) -> dict:
     return json.loads(Path(env["OUT"]).read_text(encoding="utf-8"))
 
 
+@pytest.mark.parametrize("good_from, ok", [(2, True), (9, False)])
+def test_truncated_download_is_fetched_again(tmp_path, good_from, ok):
+    """셀을 그대로 돌리되 wget만 가짜로 바꾼다: 처음에는 잘린 파일을 남긴다."""
+    import hashlib
+    nb = B.build(plan("square_mh"), "b1")["10_b1_square_s1.ipynb"]
+    assert "DATA_SHA = 'x'" in src(nb, "s3")
+    cell = re.sub(r"!wget .*", "wget()", src(nb, "s4"))
+    calls = []
+    env = {"os": __import__("os"), "WORK": tmp_path.as_posix(), "PLAN": {"dataset": "d", "hf_path": "p"},
+           "DATA_SHA": hashlib.sha256(b"whole").hexdigest()}
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "d.hdf5").write_bytes(b"who")  # 앞선 실행이 남긴 잘린 파일
+
+    def wget():
+        calls.append(1)
+        Path(env["DATA"]).write_bytes(b"whole" if len(calls) >= good_from else b"wh")
+
+    env["wget"] = wget
+    environ = dict(env["os"].environ)
+    try:
+        if ok:
+            exec(cell, env)
+            assert len(calls) == good_from and Path(env["DATA"]).read_bytes() == b"whole"
+        else:
+            with pytest.raises(RuntimeError):
+                exec(cell, env)
+    finally:
+        env["os"].environ.clear()
+        env["os"].environ.update(environ)
+
+
 def test_b1_notebooks_follow_rules(tmp_path):
     nbs = B.build(plan("square_mh"), "b1")
     assert sorted(nbs) == [f"10_b1_square_s{i}.ipynb" for i in (1, 2, 3)]

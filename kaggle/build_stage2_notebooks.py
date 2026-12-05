@@ -53,6 +53,36 @@ def make_plan(plan: dict, mode: str, s: dict) -> dict:
             "order": J.SETS, "sets": sets}
 
 
+# 받다가 끊긴 파일이 그대로 쓰이지 않도록 계획의 sha256과 맞을 때까지 다시 받는다 (2026-12-05 Square 첫 대화형 실행에서 123 MB 중 26 MB만 받아짐)
+DOWNLOAD = """
+# 4. 데이터 다운로드 (계획에 적힌 데이터셋). 계획의 파일과 다르면 지우고 다시 받는다
+import hashlib
+os.environ['MUJOCO_GL'] = 'egl'   # 화면 없는 서버용 렌더링 설정
+os.makedirs(f'{WORK}/data', exist_ok=True)
+DATA = f"{WORK}/data/{PLAN['dataset']}.hdf5"
+URL = f'https://huggingface.co/datasets/robomimic/robomimic_datasets/resolve/main/{PLAN["hf_path"]}?download=true'
+
+def file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for block in iter(lambda: f.read(1 << 20), b''):
+            h.update(block)
+    return h.hexdigest()
+
+for attempt in range(1, 4):
+    if not os.path.exists(DATA):
+        !wget -q -O {DATA} '{URL}'
+    if os.path.exists(DATA) and file_sha256(DATA) == DATA_SHA:
+        break
+    print('[주의] 데이터 파일이 계획과 다릅니다 (받다가 끊겼을 수 있음). 지우고 다시 받습니다. 시도', attempt)
+    if os.path.exists(DATA):
+        os.remove(DATA)
+else:
+    raise RuntimeError('데이터를 세 번 받았지만 계획의 파일과 같지 않습니다. Internet 설정을 확인하세요')
+print('[결과] 데이터 확인', os.path.getsize(DATA), '바이트')
+"""
+
+
 def build_one(plan: dict, mode: str, s: dict) -> dict:
     body = make_plan(plan, mode, s)
     result_mode = "b1_main" if mode == "b1" else mode
@@ -66,13 +96,14 @@ def build_one(plan: dict, mode: str, s: dict) -> dict:
     intro = {"cell_type": "markdown", "id": "intro", "metadata": {}, "source": [
         f"# {result_mode}{s['tag']} ({s['dataset']})\n", "\n",
         "- 규칙: 저장소 `specs/01_baseline/judgement_rules.md`\n",
-        "- 세션 설정: GPU T4, Internet on. 실행은 Save Version -> Save & Run All (창을 닫아도 계속 돈다)\n",
+        "- 세션 설정: GPU T4, Internet on. 실행은 Save Version -> Save & Run All (창을 닫아도 계속 돈다). 대기가 길면 편집 화면의 Run All\n",
         f"- 결과: `/kaggle/working/stage2/{out_name}` (버전의 Output에서 내려받는다)\n"]}
     setup = f"""
 # 3. 학습 계획 + 설정 (build_stage2_notebooks.py가 만든 값. 손으로 고치지 않는다)
 MODE = '{result_mode}'
 TAG = '{s['tag']}'
 PLAN_B64 = '{train_eval.compact_plan(body)}'
+DATA_SHA = '{body['dataset']['sha256']}'
 import json, base64, zlib, os
 PLAN = json.loads(zlib.decompress(base64.b64decode(PLAN_B64)))
 SETS = {{k: [f'demo_{{i}}' for i in v] for k, v in PLAN['sets'].items()}}
@@ -87,7 +118,7 @@ import subprocess
 print('[결과] robomimic 커밋', subprocess.run(['git', '-C', f'{{WORK}}/src/robomimic', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip())
 """
     cells = [intro, _code("s1", base["s1"]), _code("s2", install_cell(base["s2"])), _code("s3", setup),
-             _code("s4", base["s4"]), _code("s5", base["s5"]), _code("s6", functions), _code("s6b", PREFLIGHT),
+             _code("s4", DOWNLOAD), _code("s5", base["s5"]), _code("s6", functions), _code("s6b", PREFLIGHT),
              _code("s7", run)]
     meta = json.loads(BASE.read_text(encoding="utf-8"))["metadata"]
     return {"cells": cells, "metadata": meta, "nbformat": 4, "nbformat_minor": 5}
