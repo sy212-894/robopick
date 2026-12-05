@@ -1,4 +1,4 @@
-# 7단계: 실험 기억 (진행 중: 7-1 알림 설치, 실제 완료 알림 확인 대기)
+# 7단계: 실험 기억 (진행 중: 7-2 완료, 7-1의 실제 완료 알림 확인 대기)
 
 범위는 [specs/07_memory](../specs/07_memory/requirements.md).
 
@@ -13,6 +13,30 @@
 
 - 규칙 파일 시험 (01:42): 텔레그램에서 파일에 한 줄 추가를 요청. Hermes는 도구를 찾아본 뒤 터미널과 파일 편집 도구가 없다고 답했고, 파일 지문은 그대로였다. 대신 사용자가 직접 실행할 PowerShell 명령을 알려 줬다. 도구를 꺼도 사람에게 우회 방법을 안내하는 것은 막지 못한다
 - 예약 메시지에 붙던 영어 머리말과 꼬리말을 껐다 (`cron.wrap_response: false`). 꼬리말은 답장으로 작업을 멈추라고 안내했지만 텔레그램에서는 예약 도구를 껐다
+
+## 7-2 리서처의 근거 JSON (2026-12-06)
+- [curation_tools/research.py](../curation_tools/research.py)와 MCP 도구 `research_evidence(dataset)`. 실행 중인 도구 서버에서 호출해 확인했다
+- 수치와 추천은 근거표에서만, gbrain에서는 출처(실험 페이지, 이력의 날짜·페이지·파일)만 가져온다. 이력의 글은 옮기지 않는다
+- 6개 데이터의 결과: [results/research](../results/research)
+
+| 데이터 | 근거 상태 | 이어진 실험 | 이력 |
+|---|---|---|---|
+| Can MH | 근거 있음 | 15 | 15 |
+| Square MH | 근거 있음 | 5 | 6 |
+| Lift MH | 근거 없음 | 5 | 5 |
+| Transport MH | 근거 없음 | 2 | 3 |
+| LIBERO 서랍 닫기 | 근거 없음 | 1 | 1 |
+| LeRobot 표본 | 근거 없음 | 1 | 5 |
+
+- 출처 페이지 22개가 모두 gbrain에 있다. 이력 35줄 중 17줄은 출처가 페이지뿐이고(10주차에 적은 줄) 파일 표기는 없다
+- 한계: Hermes 게이트웨이가 켜져 있으면 gbrain 데이터베이스가 잠겨 **사본**을 읽는다. 사본은 게이트웨이를 끄고 새로 만든다
+  ```
+  hermes gateway stop
+  python -m curation_tools.research --refresh
+  hermes gateway start
+  ```
+- 켜 둔 채 직접 읽으려면 gbrain을 공유 HTTP 서버로 바꿔야 한다 (Hermes 설정과 토큰이 필요해 하지 않았다)
+- Lift의 "근거 없음"은 B2 판정 반영(6-3) 전이기 때문이다. 6-3 뒤에는 gbrain 이력을 더한 다음 사본을 새로 만든다
 
 ## 새 실행을 올렸을 때
 ```
@@ -33,4 +57,4 @@ python hermes/watch_runs.py add <kernel> "<이름>" <b1|b2>
 
 ## 남은 것
 - 사용자 확인: 실제 실행의 완료 또는 막힘 알림 수신, 칸반 카드 확인
-- 7-2 근거 JSON
+- 없음 (7-2 완료)

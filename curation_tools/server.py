@@ -1,4 +1,4 @@
-"""curation-tools MCP 서버: check_input, suggest_datasets, analyze_data, recommend_budget, pending_analysis, select_demos, review_selection, build_kit,
+"""curation-tools MCP 서버: check_input, suggest_datasets, analyze_data, recommend_budget, research_evidence, pending_analysis, select_demos, review_selection, build_kit,
 judge_results, train_evaluate, verify_report, log_event를 Dify 같은 MCP 클라이언트에 도구로 제공한다.
 
 - 주소: http://127.0.0.1:8800/mcp (Dify 컨테이너에서는 http://host.docker.internal:8800/mcp)
@@ -30,6 +30,7 @@ from curation_tools import intake as I
 from curation_tools import judge as J
 from curation_tools import kit as K
 from curation_tools import plans as P
+from curation_tools import research as RS
 from curation_tools import review as R
 from curation_tools import select_demos as S
 from curation_tools import suggest as SG
@@ -234,6 +235,18 @@ def recommend_budget(dataset: str, budget: int | None = None, session_id: str | 
         return out
 
     return _traced("recommend_budget", {"dataset": dataset, "budget": budget}, session_id, work)
+
+
+@mcp.tool()
+def research_evidence(dataset: str, session_id: str | None = None) -> dict[str, Any]:
+    """데이터셋의 근거를 모은 JSON: 근거표의 수치와 추천, gbrain의 출처(실험 페이지, 이력의 날짜와 파일).
+
+    dataset: can_mh, square_mh, lift_mh, transport_mh, libero_drawer, lerobot_samples 중 하나.
+    반환: evidence(status, recommend, rows), sources(status 직접 읽음/사본/출처 점검 불가), gaps(빈 곳과 이유).
+    수치는 근거표의 것만 담는다.
+    """
+    _check_session(session_id)
+    return _traced("research_evidence", {"dataset": dataset}, session_id, lambda: RS.research(dataset))
 
 
 def _recommendation(name: str, n_candidates: int | None) -> dict:

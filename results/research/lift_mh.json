@@ -1,0 +1,57 @@
+{
+ "dataset": "lift_mh",
+ "evidence": {
+  "status": "근거 없음",
+  "recommend": {
+   "budget": null,
+   "basis": null,
+   "reason": "이 데이터는 학습 실험 결과가 없어 추천할 개수가 없습니다. 기본값 150개를 쓰며, 확인된 근거는 없습니다"
+  },
+  "rows": [],
+  "table_built_at": "2026-10-17T13:17:18"
+ },
+ "sources": {
+  "status": "직접 읽음",
+  "note": null,
+  "page": "robopick/lift-mh",
+  "experiments": [
+   "robopick/exp-19-other-data",
+   "robopick/exp-20-rule-check",
+   "robopick/exp-23-baseline",
+   "robopick/exp-24-intake",
+   "robopick/exp-25-formats"
+  ],
+  "history": [
+   {
+    "date": "2026-10-17",
+    "page": "robopick/exp-19-other-data",
+    "file": null
+   },
+   {
+    "date": "2026-10-17",
+    "page": "robopick/exp-20-rule-check",
+    "file": null
+   },
+   {
+    "date": "2026-12-05",
+    "page": "robopick/exp-23-baseline",
+    "file": "results/selection_quality/lift_mh.json"
+   },
+   {
+    "date": "2026-12-05",
+    "page": "robopick/exp-24-intake",
+    "file": "results/lift_mh_0a5014514363053b_confirm_kaggle.json"
+   },
+   {
+    "date": "2026-12-05",
+    "page": "robopick/exp-25-formats",
+    "file": "results/rule_check_b6.json"
+   }
+  ],
+  "read_at": "2026-12-06T01:48:21"
+ },
+ "gaps": [
+  "이 데이터는 근거표에 학습 실험 행이 없다"
+ ],
+ "rule": "수치는 근거표와 판정 코드의 것이고, gbrain은 출처만 알려 준다"
+}

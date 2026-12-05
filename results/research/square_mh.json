@@ -1,0 +1,117 @@
+{
+ "dataset": "square_mh",
+ "evidence": {
+  "status": "근거 있음",
+  "recommend": {
+   "budget": 150,
+   "basis": "drop_vs_full",
+   "reason": "150개에서 전체 데이터 대비 하락이 5%p 이내로 확인됨 (신뢰구간 위쪽 끝 +0.6%p, Square 150 (docs/06))"
+  },
+  "rows": [
+   {
+    "budget": 150,
+    "experiment": "Square 150 (docs/06)",
+    "source": "R-20261012-square-select",
+    "rates": {
+     "curated": {
+      "set": "curated_150",
+      "success": 43,
+      "rollouts": 150,
+      "rate": 0.2867,
+      "ci95": [
+       0.2203,
+       0.3637
+      ]
+     },
+     "random": {
+      "set": "random_150",
+      "success": 27,
+      "rollouts": 150,
+      "rate": 0.18,
+      "ci95": [
+       0.1268,
+       0.2492
+      ]
+     },
+     "train": {
+      "set": "train",
+      "success": 30,
+      "rollouts": 150,
+      "rate": 0.2,
+      "ci95": [
+       0.1438,
+       0.2711
+      ]
+     }
+    },
+    "gain_vs_random": {
+     "diff": 0.1067,
+     "ci95": [
+      0.0049,
+      0.2085
+     ],
+     "verdict": "차이 있음 (높음)",
+     "n_seeds": 3
+    },
+    "drop_vs_full": {
+     "diff": -0.0867,
+     "ci95": [
+      -0.1793,
+      0.0059
+     ],
+     "verdict": "구분 불가",
+     "n_seeds": 3,
+     "confirmed": true
+    }
+   }
+  ],
+  "table_built_at": "2026-10-17T13:17:18"
+ },
+ "sources": {
+  "status": "직접 읽음",
+  "note": null,
+  "page": "robopick/square-mh",
+  "experiments": [
+   "robopick/exp-06-square",
+   "robopick/exp-14-evidence",
+   "robopick/exp-20-rule-check",
+   "robopick/exp-23-baseline",
+   "robopick/exp-25-formats"
+  ],
+  "history": [
+   {
+    "date": "2026-10-12",
+    "page": "robopick/exp-06-square",
+    "file": null
+   },
+   {
+    "date": "2026-10-13",
+    "page": "robopick/exp-10-robustness",
+    "file": null
+   },
+   {
+    "date": "2026-10-17",
+    "page": "robopick/exp-14-evidence",
+    "file": null
+   },
+   {
+    "date": "2026-10-17",
+    "page": "robopick/exp-20-rule-check",
+    "file": null
+   },
+   {
+    "date": "2026-12-05",
+    "page": "robopick/exp-23-baseline",
+    "file": "results/selection_quality/square_mh.json"
+   },
+   {
+    "date": "2026-12-05",
+    "page": "robopick/exp-25-formats",
+    "file": "results/rule_check_b6.json"
+   }
+  ],
+  "read_at": "2026-12-06T01:48:19"
+ },
+ "gaps": [],
+ "rule": "수치는 근거표와 판정 코드의 것이고, gbrain은 출처만 알려 준다"
+}
