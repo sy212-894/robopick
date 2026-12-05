@@ -1,0 +1,284 @@
+{
+ "dataset": "can_mh",
+ "evidence": {
+  "status": "근거 있음",
+  "recommend": {
+   "budget": 135,
+   "basis": "drop_vs_full",
+   "reason": "135개에서 전체 데이터 대비 하락이 5%p 이내로 확인됨 (신뢰구간 위쪽 끝 -6.9%p, 예산 135 (docs/09)). 무작위로 고른 것보다 낫다고는 확인되지 않음"
+  },
+  "rows": [
+   {
+    "budget": 60,
+    "experiment": "예산 60 1차 (docs/12)",
+    "source": "R-20261013-select-b60/results/results_paired_round1.json",
+    "rates": {
+     "curated": {
+      "set": "curated_60",
+      "success": 217,
+      "rollouts": 300,
+      "rate": 0.7233,
+      "ci95": [
+       0.6701,
+       0.7709
+      ]
+     },
+     "random": {
+      "set": "random_60",
+      "success": 154,
+      "rollouts": 300,
+      "rate": 0.5133,
+      "ci95": [
+       0.457,
+       0.5694
+      ]
+     },
+     "train": {
+      "set": "train",
+      "success": 224,
+      "rollouts": 300,
+      "rate": 0.7467,
+      "ci95": [
+       0.6945,
+       0.7926
+      ]
+     }
+    },
+    "gain_vs_random": {
+     "diff": 0.21,
+     "ci95": [
+      0.139,
+      0.281
+     ],
+     "verdict": "차이 있음 (높음)",
+     "n_seeds": 3
+    },
+    "drop_vs_full": {
+     "diff": 0.0233,
+     "ci95": [
+      -0.0424,
+      0.089
+     ],
+     "verdict": "구분 불가",
+     "n_seeds": 3,
+     "confirmed": false
+    }
+   },
+   {
+    "budget": 135,
+    "experiment": "예산 135 (docs/09)",
+    "source": "R-20261012-select-b135/results/results_paired_combined.json",
+    "rates": {
+     "curated": {
+      "set": "curated_135",
+      "success": 263,
+      "rollouts": 300,
+      "rate": 0.8767,
+      "ci95": [
+       0.8346,
+       0.9092
+      ]
+     },
+     "random": {
+      "set": "random_135",
+      "success": 247,
+      "rollouts": 300,
+      "rate": 0.8233,
+      "ci95": [
+       0.7762,
+       0.8623
+      ]
+     },
+     "train": {
+      "set": "train",
+      "success": 224,
+      "rollouts": 300,
+      "rate": 0.7467,
+      "ci95": [
+       0.6945,
+       0.7926
+      ]
+     }
+    },
+    "gain_vs_random": {
+     "diff": 0.0533,
+     "ci95": [
+      0.0022,
+      0.1045
+     ],
+     "verdict": "구분 불가",
+     "n_seeds": 3
+    },
+    "drop_vs_full": {
+     "diff": -0.13,
+     "ci95": [
+      -0.1907,
+      -0.0693
+     ],
+     "verdict": "구분 불가",
+     "n_seeds": 3,
+     "confirmed": true
+    }
+   },
+   {
+    "budget": 150,
+    "experiment": "본 실험 150 (docs/07, 11)",
+    "source": "R-20261011-select-main/results/results_paired.json",
+    "rates": {
+     "curated": {
+      "set": "curated_150",
+      "success": 232,
+      "rollouts": 300,
+      "rate": 0.7733,
+      "ci95": [
+       0.7227,
+       0.8171
+      ]
+     },
+     "random": {
+      "set": "random_150",
+      "success": 191,
+      "rollouts": 300,
+      "rate": 0.6367,
+      "ci95": [
+       0.5808,
+       0.689
+      ]
+     },
+     "train": {
+      "set": "train",
+      "success": 224,
+      "rollouts": 300,
+      "rate": 0.7467,
+      "ci95": [
+       0.6945,
+       0.7926
+      ]
+     }
+    },
+    "gain_vs_random": {
+     "diff": 0.1367,
+     "ci95": [
+      0.064,
+      0.2094
+     ],
+     "verdict": "구분 불가",
+     "n_seeds": 3
+    },
+    "drop_vs_full": {
+     "diff": -0.0267,
+     "ci95": [
+      -0.092,
+      0.0387
+     ],
+     "verdict": "구분 불가",
+     "n_seeds": 3,
+     "confirmed": true
+    }
+   }
+  ],
+  "table_built_at": "2026-10-17T13:17:18"
+ },
+ "sources": {
+  "status": "직접 읽음",
+  "note": null,
+  "page": "robopick/can-mh",
+  "experiments": [
+   "robopick/exp-01-analyze-data",
+   "robopick/exp-02-select-demos",
+   "robopick/exp-05-train-evaluate",
+   "robopick/exp-09-budget135",
+   "robopick/exp-10-robustness",
+   "robopick/exp-11-seeds45",
+   "robopick/exp-12-budget60",
+   "robopick/exp-14-evidence",
+   "robopick/exp-16-kit-judge",
+   "robopick/exp-19-other-data",
+   "robopick/exp-20-rule-check",
+   "robopick/exp-21-failure-check",
+   "robopick/exp-23-baseline",
+   "robopick/exp-24-intake",
+   "robopick/exp-25-formats"
+  ],
+  "history": [
+   {
+    "date": "2026-10-11",
+    "page": "robopick/exp-01-analyze-data",
+    "file": null
+   },
+   {
+    "date": "2026-10-11",
+    "page": "robopick/exp-02-select-demos",
+    "file": null
+   },
+   {
+    "date": "2026-10-12",
+    "page": "robopick/exp-05-train-evaluate",
+    "file": null
+   },
+   {
+    "date": "2026-10-12",
+    "page": "robopick/exp-05-train-evaluate",
+    "file": null
+   },
+   {
+    "date": "2026-10-12",
+    "page": "robopick/exp-05-train-evaluate",
+    "file": null
+   },
+   {
+    "date": "2026-10-12",
+    "page": "robopick/exp-05-train-evaluate",
+    "file": null
+   },
+   {
+    "date": "2026-10-13",
+    "page": "robopick/exp-09-budget135",
+    "file": null
+   },
+   {
+    "date": "2026-10-13",
+    "page": "robopick/exp-11-seeds45",
+    "file": null
+   },
+   {
+    "date": "2026-10-13",
+    "page": "robopick/exp-12-budget60",
+    "file": null
+   },
+   {
+    "date": "2026-10-17",
+    "page": "robopick/exp-14-evidence",
+    "file": null
+   },
+   {
+    "date": "2026-10-17",
+    "page": "robopick/exp-20-rule-check",
+    "file": null
+   },
+   {
+    "date": "2026-12-05",
+    "page": "robopick/exp-23-baseline",
+    "file": "results/selection_quality/can_mh.json"
+   },
+   {
+    "date": "2026-12-05",
+    "page": "robopick/exp-23-baseline",
+    "file": "results/selection_quality/can_mh.json"
+   },
+   {
+    "date": "2026-12-05",
+    "page": "robopick/exp-23-baseline",
+    "file": "results/selection_quality/can_mh.json"
+   },
+   {
+    "date": "2026-12-05",
+    "page": "robopick/exp-25-formats",
+    "file": "results/rule_check_b6.json"
+   }
+  ],
+  "read_at": "2026-12-06T01:58:18"
+ },
+ "gaps": [],
+ "rule": "수치는 근거표와 판정 코드의 것이고, gbrain은 출처만 알려 준다"
+}

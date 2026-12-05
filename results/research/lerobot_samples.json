@@ -1,0 +1,53 @@
+{
+ "dataset": "lerobot_samples",
+ "evidence": {
+  "status": "근거 없음",
+  "recommend": {
+   "budget": null,
+   "basis": null,
+   "reason": "이 데이터는 학습 실험 결과가 없어 추천할 개수가 없습니다. 기본값 150개를 쓰며, 확인된 근거는 없습니다"
+  },
+  "rows": [],
+  "table_built_at": "2026-10-17T13:17:18"
+ },
+ "sources": {
+  "status": "직접 읽음",
+  "note": null,
+  "page": "robopick/lerobot-samples",
+  "experiments": [
+   "robopick/exp-25-formats"
+  ],
+  "history": [
+   {
+    "date": "2026-12-05",
+    "page": "robopick/exp-25-formats",
+    "file": "results/lerobot_samples.json"
+   },
+   {
+    "date": "2026-12-05",
+    "page": "robopick/exp-25-formats",
+    "file": "results/lerobot_samples.json"
+   },
+   {
+    "date": "2026-12-05",
+    "page": "robopick/exp-25-formats",
+    "file": "results/lerobot_samples.json"
+   },
+   {
+    "date": "2026-12-05",
+    "page": "robopick/exp-25-formats",
+    "file": "results/lerobot_samples.json"
+   },
+   {
+    "date": "2026-12-05",
+    "page": "robopick/exp-25-formats",
+    "file": "results/lerobot_samples.json"
+   }
+  ],
+  "read_at": "2026-12-06T01:58:30"
+ },
+ "gaps": [
+  "이 데이터는 근거표에 학습 실험 행이 없다"
+ ],
+ "rule": "수치는 근거표와 판정 코드의 것이고, gbrain은 출처만 알려 준다"
+}
