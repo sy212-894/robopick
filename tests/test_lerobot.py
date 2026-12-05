@@ -36,6 +36,16 @@ def test_diagnose_orders_all_without_recommending():
     assert not any(k in r for k in ("budget", "recommend", "kit"))
 
 
+def test_motionless_episodes_are_listed_and_not_ordered():
+    pytest.importorskip("h5py")
+    still, one = episode(40, 0.01, 0.0), np.ones((1, 3))  # 아주 조금 흔들리기만 한 것도 뺀다
+    data = {"name": "d", "robot": "arm", "task": "", "episodes": {0: episode(30, 1.0, 0.0), 1: still, 2: episode(20, 1.0, 0.0), 3: one}}
+    r = L.diagnose_data(data)
+    assert r["n_demos"] == 4 and r["excluded_motionless"] == ["episode_1", "episode_3"]
+    assert [x["id"] for x in r["reference_order"]] == ["episode_2", "episode_0"]
+    assert "뺀 에피소드 2개" in L.message_md(r)
+
+
 def info(root, **over):
     base = {"codebase_version": "v3.0", "robot_type": "arm", "total_episodes": 2, "total_frames": 5,
             "features": {"observation.state": {"names": NAMES}}}
@@ -50,6 +60,11 @@ def test_unsupported_dataset_is_rejected(tmp_path, over, message):
     assert L.is_lerobot(tmp_path)
     with pytest.raises(ValueError, match=message):
         L.read_info(tmp_path)
+
+
+def test_both_gripper_names_are_accepted(tmp_path):
+    info(tmp_path, features={"observation.state": {"names": ["main_a", "main_gripper"]}})
+    assert L.read_info(tmp_path)["total_episodes"] == 2
 
 
 def test_read_sorts_frames_and_rejects_partial_data(tmp_path):

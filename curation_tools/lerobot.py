@@ -16,7 +16,7 @@ import numpy as np
 NOTICE = "검증 안 된 참고 순서입니다. 근거 없음: 이 데이터에서 순서가 맞는지 확인할 라벨이 없고, 학습 실험도 없습니다"
 IDLE_THRESHOLD = 0.5  # 프레임 간 관절 변화 크기 (파일의 단위 그대로)
 GRIP_MARGIN = 0.1  # 그리퍼 값 5%~95% 폭의 이 비율만큼 가운데를 벗어나야 열림/닫힘이 바뀐다
-GRIPPER = "gripper.pos"
+GRIPPERS = ("gripper.pos", "main_gripper")  # 이름 목록의 마지막 칸 (plan.md "5-3 표본 늘리기")
 MISSING = ["손끝 위치 (관절 값만 있음)", "물체 위치 (영상은 읽지 않음)", "숙련도 라벨", "시험 환경 (시뮬레이터)", "거의 같은 시범 세기 (관절 기준 문턱값의 근거 없음)"]
 NOT_PROVIDED = ["추천 개수", "선별", "학습 키트", "성공률 시험", "숙련도 규칙 점검 (라벨 없음)"]
 
@@ -33,8 +33,8 @@ def read_info(root: Path) -> dict:
     if not str(info.get("codebase_version", "")).startswith("v3"):
         raise ValueError(f"LeRobot v3 데이터만 읽습니다 (파일의 버전: {info.get('codebase_version')})")
     names = (info.get("features", {}).get("observation.state") or {}).get("names")
-    if not isinstance(names, list) or len(names) < 2 or names[-1] != GRIPPER:
-        raise ValueError(f"관절 이름 목록의 마지막이 {GRIPPER}인 데이터만 읽습니다 (파일: {names})")
+    if not isinstance(names, list) or len(names) < 2 or names[-1] not in GRIPPERS:
+        raise ValueError(f"관절 이름 목록의 마지막이 {' 또는 '.join(GRIPPERS)}인 데이터만 읽습니다 (파일: {names})")
     return info
 
 
@@ -93,12 +93,20 @@ def features(state: np.ndarray, lo: float, hi: float) -> dict:
             "idle_ratio": float((step < IDLE_THRESHOLD).mean()), "gripper_switches": switches}
 
 
+def is_motionless(state: np.ndarray) -> bool:
+    """그리퍼를 뺀 관절이 한 프레임도 정지 기준 이상 움직이지 않은 에피소드 (프레임 1개 포함)."""
+    return len(state) < 2 or bool((np.linalg.norm(np.diff(state[:, :-1], axis=0), axis=1) < IDLE_THRESHOLD).all())
+
+
 def diagnose_data(data: dict) -> dict:
     from curation_tools.select_demos import SCORE_SIGNALS, SIGNAL_LABELS, quality_scores
 
     episodes = data["episodes"]
     lo, hi = gripper_range(episodes)
-    demos = [{"id": f"episode_{i}", **features(episodes[i], lo, hi)} for i in sorted(episodes)]
+    still = [i for i in sorted(episodes) if is_motionless(episodes[i])]  # 짧고 덜 움직여서 앞 순서가 되어 버린다
+    demos = [{"id": f"episode_{i}", **features(episodes[i], lo, hi)} for i in sorted(episodes) if i not in still]
+    if not demos:
+        raise ValueError("움직임이 있는 에피소드가 없습니다")
     summary = {s: {"min": round(float(min(d[s] for d in demos)), 3), "median": round(float(np.median([d[s] for d in demos])), 3),
                    "max": round(float(max(d[s] for d in demos)), 3)} for s in SCORE_SIGNALS}
     constant = [label for s, label in zip(SCORE_SIGNALS, SIGNAL_LABELS) if len({d[s] for d in demos}) == 1]
@@ -107,7 +115,8 @@ def diagnose_data(data: dict) -> dict:
         scores = quality_scores(demos)
         order = [{"rank": i + 1, "id": d["id"], "score": scores[d["id"]], **{s: d[s] for s in SCORE_SIGNALS}}
                  for i, d in enumerate(sorted(demos, key=lambda d: (scores[d["id"]], d["id"])))]
-    return {"format": "lerobot", "file": data["name"], "robot": data["robot"], "task": data["task"], "n_demos": len(demos),
+    return {"format": "lerobot", "file": data["name"], "robot": data["robot"], "task": data["task"], "n_demos": len(episodes),
+            "excluded_motionless": [f"episode_{i}" for i in still],
             "signals": summary, "constant_signals": constant, "idle_threshold": IDLE_THRESHOLD,
             "gripper_range_5_95": [round(lo, 3), round(hi, 3)], "reference_order": order, "notice": NOTICE,
             "missing": MISSING, "not_provided": NOT_PROVIDED}
@@ -127,6 +136,8 @@ def message_md(r: dict) -> str:
              "| 신호 | 최소 | 가운데 | 최대 |", "|---|---|---|---|"]
     lines += [f"| {names[s]} | {v['min']} | {v['median']} | {v['max']} |" for s, v in r["signals"].items()]
     lines.append(f"\n- 이동 거리와 정지 비율은 관절 값의 변화로 계산했습니다 (정지: 프레임 간 변화 {r['idle_threshold']} 미만, 파일의 단위 그대로). 다른 형식의 값과 비교할 수 없습니다")
+    if r["excluded_motionless"]:
+        lines.append(f"- 팔이 한 번도 정지 기준을 넘게 움직이지 않아 위 표와 참고 순서에서 뺀 에피소드 {len(r['excluded_motionless'])}개: {', '.join(r['excluded_motionless'])}")
     if r["constant_signals"]:
         lines.append(f"- 모든 에피소드의 값이 같아 순서에 영향이 없는 신호: {', '.join(r['constant_signals'])}")
     lines.append("- 쓰지 못한 것: " + ", ".join(r["missing"]))
