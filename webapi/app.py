@@ -194,7 +194,7 @@ async def kit_file(request: Request):
     run_dir = settings.runs_root / run_id
     if name in KIT_FILES:
         path = run_dir / "kit" / name
-    elif re.fullmatch(r"[0-9A-Za-z_]{1,60}_curated\.hdf5", name):
+    elif re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z_.-]{0,100}_curated\.hdf5", name):
         path = run_dir / name
     else:
         return JSONResponse({"detail": "키트 파일이 아닙니다"}, status_code=400)

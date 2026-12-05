@@ -10,6 +10,7 @@ from curation_tools import judge as J
 from curation_tools import kit as K
 from curation_tools import server as srv
 from curation_tools import train_eval as T
+from helpers import confirm
 
 DATA = Path(os.environ.get("CURATION_DATA", "C:/curation-data/raw/can_mh_low_dim.hdf5"))
 pytestmark = [pytest.mark.skipif(not DATA.exists(), reason="데이터 파일 없음"), pytest.mark.anyio]
@@ -52,6 +53,7 @@ def fake_results(plan: dict, rates: dict[str, float], seeds=(1,)) -> dict:
 async def test_kit_then_judge(isolated):
     async with create_connected_server_and_client_session(srv.mcp._mcp_server) as s:
         await call(s, "analyze_data", {"session_id": "k"})
+        await confirm(s, "k", 150)
         await call(s, "select_demos", {"budget": 150, "session_id": "k"})
         _, rv = await call(s, "review_selection", {"session_id": "k"})
         assert rv["verdict"] == "pass"
@@ -97,6 +99,7 @@ async def test_kit_then_judge(isolated):
 async def test_judge_rejects(isolated, change, msg):
     async with create_connected_server_and_client_session(srv.mcp._mcp_server) as s:
         await call(s, "analyze_data", {"session_id": "j"})
+        await confirm(s, "j", 150)
         await call(s, "select_demos", {"budget": 150, "session_id": "j"})
         await call(s, "review_selection", {"session_id": "j"})
         _, kit = await call(s, "build_kit", {"session_id": "j"})
@@ -123,6 +126,7 @@ def test_notebook_without_original_needs_kit_file():
 async def test_judge_rejects_bad_outcomes(isolated):
     async with create_connected_server_and_client_session(srv.mcp._mcp_server) as s:
         await call(s, "analyze_data", {"session_id": "o"})
+        await confirm(s, "o", 150)
         await call(s, "select_demos", {"budget": 150, "session_id": "o"})
         await call(s, "review_selection", {"session_id": "o"})
         _, kit = await call(s, "build_kit", {"session_id": "o"})

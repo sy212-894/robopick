@@ -70,6 +70,15 @@ def _intake_text(e: dict) -> str | None:
     return f"통과 · {e.get('file')}" if e.get("supported") else f"막음 ({', '.join(e.get('codes') or [])}) · {e.get('file')}"
 
 
+def _selection_text(e: dict) -> str | None:
+    """선별안을 보여 준 기록과 확정 없이 막은 기록의 설명."""
+    if e.get("event") == "plans_shown":
+        return f"{', '.join(f'{b}개' for b in e.get('budgets') or [])} · 기본 {e.get('default')}개"
+    if e.get("event") == "gate_refused":
+        return f"{e.get('budget')}개 · {e.get('reason')}"
+    return None
+
+
 def run_detail(events_path: Path, session_id: str) -> dict | None:
     evs = [e for e in _events(events_path) if e.get("session_id") == session_id]
     if not evs:
@@ -80,7 +89,7 @@ def run_detail(events_path: Path, session_id: str) -> dict | None:
         t = (dt.datetime.fromisoformat(e["ts"]) - t0).total_seconds()
         out.append({"ts": e["ts"], "t": round(t, 3), "tool": e.get("tool"), "event": e.get("event"),
                     "duration_sec": e.get("duration_sec"), "run_id": e.get("run_id"),
-                    "detail": e.get("detail") or e.get("verdict") or e.get("fingerprint") or e.get("agent_event") or _intake_text(e)})
+                    "detail": e.get("detail") or e.get("verdict") or e.get("fingerprint") or e.get("agent_event") or _intake_text(e) or _selection_text(e)})
     return {"session_id": session_id, "events": out, "raw": evs}
 
 

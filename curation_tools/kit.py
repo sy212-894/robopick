@@ -12,19 +12,30 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from curation_tools import plans as P
 from curation_tools import train_eval as T
 
 REPO = Path(__file__).resolve().parent.parent
 FINAL_N, EARLY_N = 100, 30  # 1주차 최종 평가 기준 (계획의 rollout_n과 상관없이 고정, 한계 보완 실험과 같음)
-# 묶음 하나(설치·학습·평가 130회)의 실측 시간 (분, Kaggle T4). Can: 키트 실제 실행(10/17, 선별 135) 약 25분
-# (설치 100초 + 학습 487초 + 평가 882초 + 원본 내려받기), 예산 135 실험도 묶음당 약 25분(학습 9 + 평가 16).
-# 예산 60 2차 실험은 실행당 35~40분이었다: 성공률이 낮은 모델은 시험마다 제한 시간 끝까지 돌아 평가가 길어진다.
-# 다른 데이터는 재지 않았다 (None → "측정 안 됨")
-KIT_MINUTES = {"can_mh": 25}
 KINDS = {
     "curated": {"file": "train_curated.ipynb", "title": "선별 데이터로 학습", "after": "결과 확인 (성공률과 근거표의 비슷한 실험)"},
     "compare": {"file": "train_compare.ipynb", "title": "선별·무작위·전체 비교 학습", "after": "선별 효과 판정 (무작위보다 나은지, 전체 대비 하락 5%p 이내인지)"},
 }
+ALL_TITLE = "전체 데이터로 학습"  # 후보를 모두 고른 경우: 선별한 것이 없으므로 비교 노트북도 없다
+
+
+def curated_set(plan: dict) -> str:
+    return next(n for n in plan["order"] if n.startswith("curated"))
+
+
+def selects_all(plan: dict) -> bool:
+    return len(plan["sets"][curated_set(plan)]) == len(plan["sets"]["train"])
+
+
+def kit_kinds(plan: dict) -> dict:
+    if selects_all(plan):
+        return {"curated": {**KINDS["curated"], "title": ALL_TITLE}}
+    return KINDS
 
 
 def default_jobs(plan: dict) -> list[tuple[str, int]]:
@@ -33,7 +44,7 @@ def default_jobs(plan: dict) -> list[tuple[str, int]]:
 
 def kit_jobs(plan: dict, kind: str) -> list[tuple[str, int]]:
     seed = plan["config"].get("seed", 1)
-    cur = next(n for n in plan["order"] if n.startswith("curated"))
+    cur = curated_set(plan)
     if kind == "curated":
         return [(cur, seed)]
     rnd = next(n for n in plan["order"] if n.startswith("random_") and n != "random_frames")
@@ -85,7 +96,7 @@ def _md(cid: str, text: str) -> dict:
 def build_notebook(plan: dict, jobs: list[tuple[str, int]], kind: str = "curated") -> dict:
     base = json.loads((REPO / "kaggle/03_square.ipynb").read_text(encoding="utf-8"))
     cells = {c["id"]: c for c in base["cells"]}
-    info = KINDS[kind]
+    info = kit_kinds(plan)[kind]
     intro = _md("intro", f"""
 # 학습 키트: {info['title']}
 
@@ -173,11 +184,16 @@ def train_settings(plan: dict) -> dict:
     }
 
 
+README_CHOICE = """1. 노트북 하나를 고른다
+   - train_curated.ipynb : 고른 데이터로 1번 학습. 결과를 올리면 성공률과 근거(비슷한 실험 결과)를 보여 준다
+   - train_compare.ipynb : 고른 데이터·같은 개수 무작위·전체 데이터를 각각 학습(약 3배 시간). 결과를 올리면 선별 효과를 판정한다"""
+
+README_ALL = """1. train_curated.ipynb 하나로 전체 데이터를 1번 학습한다 (선별하지 않았으므로 비교 노트북은 없다).
+   결과를 올리면 성공률과 근거(비슷한 실험 결과)를 보여 준다"""
+
 README = """학습 키트 사용법
 
-1. 노트북 하나를 고른다
-   - train_curated.ipynb : 고른 데이터로 1번 학습. 결과를 올리면 성공률과 근거(비슷한 실험 결과)를 보여 준다
-   - train_compare.ipynb : 고른 데이터·같은 개수 무작위·전체 데이터를 각각 학습(약 3배 시간). 결과를 올리면 선별 효과를 판정한다
+{choice}
 2. Colab, Kaggle 또는 리눅스 GPU 서버에서 노트북을 열고, 데이터 파일({data})을 노트북과 같은 폴더에 둔다
    (Kaggle은 "Add Input"으로 올린다. 파일이 없으면 노트북이 원본을 내려받아 같은 묶음을 만든다 - 원본을 내려받을 수 있는 데이터만)
 3. 위에서부터 차례로 실행한다. 첫 셀이 환경을 알아서 경로를 맞춘다
@@ -194,13 +210,15 @@ def build_kit(run_dir: Path) -> dict:
     out = run_dir / "kit"
     out.mkdir(exist_ok=True)
     files = {}
-    for kind, info in KINDS.items():
+    minutes = P.formal_minutes(plan["dataset"]["name"], len(plan["sets"][curated_set(plan)]))
+    for kind, info in kit_kinds(plan).items():
         nb = build_notebook(plan, kit_jobs(plan, kind), kind)
         (out / info["file"]).write_text(json.dumps(nb, ensure_ascii=False, indent=1), encoding="utf-8")
-        files[info["file"]] = {"kind": kind, "title": info["title"], "runs": len(kit_jobs(plan, kind)), "after": info["after"]}
+        files[info["file"]] = {"kind": kind, "title": info["title"], "runs": len(kit_jobs(plan, kind)),
+                              "minutes": minutes * len(kit_jobs(plan, kind)), "after": info["after"]}
     (out / "train_settings.json").write_text(json.dumps(train_settings(plan), ensure_ascii=False, indent=1), encoding="utf-8")
-    minutes = KIT_MINUTES.get(plan["dataset"]["name"])
-    (out / "README.txt").write_text(README.format(data=data_filename(plan), fp=plan["fingerprint"], minutes=f"T4 GPU 약 {minutes}분 (실측)" if minutes else "측정 안 됨"), encoding="utf-8")
+    (out / "README.txt").write_text(README.format(choice=README_ALL if selects_all(plan) else README_CHOICE, data=data_filename(plan),
+                                                  fp=plan["fingerprint"], minutes=f"T4 GPU 예상 약 {minutes}분"), encoding="utf-8")
     data = run_dir / data_filename(plan)
     manifest = {"run_id": plan["run_id"], "fingerprint": plan["fingerprint"], "dataset": plan["dataset"]["name"],
                 "kit_files": {**files, "train_settings.json": {"title": "학습 설정"}, "README.txt": {"title": "사용법"}},

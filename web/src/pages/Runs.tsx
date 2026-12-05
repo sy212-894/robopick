@@ -40,6 +40,10 @@ function describe(e: RunEvent): string | null {
       return '사용자가 올린 학습 결과 판정'
     case 'intake':
       return `접수 점검 ${e.detail ?? ''}`
+    case 'plans_shown':
+      return `선별안 보여 줌 · ${e.detail ?? ''}`
+    case 'gate_refused':
+      return `확정 없이 선별 막음 · ${e.detail ?? ''}`
     case 'agent_log':
       return e.detail ?? '에이전트 기록'
     default:

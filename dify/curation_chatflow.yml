@@ -728,6 +728,9 @@ workflow:
 
             - 근거 출처는 자료에 문서 제목이나 URL이 있을 때만 적고, 없으면 생략한다.
 
+            - 전체를 그대로 쓴 경우(선별 안 함)에는 골랐다거나 선별했다고 쓰지 않는다.
+
+
             - 선별 후보 수는 "선별 후보"라고 쓴다. 데이터 전체 개수라고 쓰지 않는다.
 
             코드 블록(```)과 표를 쓰지 않는다. 줄글과 짧은 목록만 쓴다.
@@ -826,7 +829,7 @@ workflow:
         tool_parameters:
           detail:
             type: mixed
-            value: 개수 확정 {{#confirm.budget#}}개
+            value: 개수 확정 {{#confirm.budget#}}개 (기본값 {{#diag.default_budget#}}개)
           event:
             type: mixed
             value: approved
@@ -1189,14 +1192,16 @@ workflow:
           \ = \"\"\n    if verdict in (\"pass\", \"revise\"):\n        sets = r.get(\"\
           sets\", {})\n        rows = \"\\n\".join(f\"| {k} | {v['n_demos']} | {v['total_frames']:,}\
           \ |\" for k, v in sets.items())\n        ts = r.get(\"train_set\", {})\n\
-          \        plan_md = (\n            f\"**선별 결과** run_id `{r.get('run_id')}`\
-          \ (데이터 {r.get('dataset', 'can_mh')}, {r.get('budget')}개, 개수 {s.get('budget_basis',\
-          \ '요청')})\\n\\n\"\n            f\"| 묶음 | 시범 수 | 총 프레임 |\\n|---|---|---|\\\
-          n{rows}\\n| train (전체) | {ts.get('n_demos', '-')} | {ts.get('total_frames',\
-          \ 0):,} |\\n\\n\"\n            f\"**검수 결과**: {verdict}\\n{issues_md}\"\n\
-          \        )\n    warn_md = \"\"\n    if r.get(\"warnings\"):\n        names\
-          \ = {\"position_shift\": \"칸 안에서 고른 시범의 위치가 한쪽으로 쏠림\", \"shortage\": \"\
-          후보가 모자란 칸이 있음\"}\n        rows_w = \"\\n\".join(f\"- {names.get(w['check'],\
+          \        everything = bool(s.get(\"all_selected\"))\n        rows = \"\"\
+          \ if everything else rows + \"\\n\"\n        title = \"전체 사용 (선별 안 함)\"\
+          \ if everything else \"선별 결과\"\n        plan_md = (\n            f\"**{title}**\
+          \ run_id `{r.get('run_id')}` (데이터 {r.get('dataset', 'can_mh')}, {r.get('budget')}개,\
+          \ 개수 {s.get('budget_basis', '요청')})\\n\\n\"\n            f\"| 묶음 | 시범 수\
+          \ | 총 프레임 |\\n|---|---|---|\\n{rows}| train (전체) | {ts.get('n_demos', '-')}\
+          \ | {ts.get('total_frames', 0):,} |\\n\\n\"\n            f\"**검수 결과**: {verdict}\\\
+          n{issues_md}\"\n        )\n    warn_md = \"\"\n    if r.get(\"warnings\"\
+          ):\n        names = {\"position_shift\": \"칸 안에서 고른 시범의 위치가 한쪽으로 쏠림\", \"\
+          shortage\": \"후보가 모자란 칸이 있음\"}\n        rows_w = \"\\n\".join(f\"- {names.get(w['check'],\
           \ w['check'])}: {w['detail'].replace('선별 도구 검사: ', '')}\" for w in r[\"\
           warnings\"])\n        warn_md = f\"**검수 경고** (선별을 막지는 않았습니다)\\n{rows_w}\"\
           \n    brief = \"\"\n    if verdict in (\"pass\", \"revise\"):\n        sets\
@@ -1207,13 +1212,17 @@ workflow:
           \           f\"전체 {ts.get('n_demos', '-')}개 (총 {ts.get('total_frames', 0):,}\
           \ 프레임), 개수 근거 {s.get('budget_basis', '요청')}, \"\n                 f\"비교용\
           \ 무작위 묶음 함께 만듦, 검수 {verdict}\"\n                 + (\", 검수 경고 있음(답변 아래에\
-          \ 코드가 붙인다)\" if warn_md else \"\"))\n    else:\n        # 선별 도구가 오류를 돌려주면\
-          \ Dify는 노드를 성공으로 처리한다 → 선별 결과가 없어 검수 판정이 none. 도구가 준 이유를 그대로 보여 준다\n   \
-          \     why = re.sub(r\"^Error executing tool \\w+:\\s*\", \"\", (sel_text\
-          \ or \"\").strip())\n        issues_md = f\"이유: {why[:300]}\" if why else\
-          \ \"선별 결과가 없습니다. 고를 개수(10~선별 후보 수)를 확인해 다시 요청해 주세요.\"\n    return {\"verdict\"\
-          : verdict, \"run_id\": r.get(\"run_id\") or \"\", \"plan_md\": plan_md,\
-          \ \"issues_md\": issues_md, \"brief\": brief, \"warn_md\": warn_md}\n"
+          \ 코드가 붙인다)\" if warn_md else \"\"))\n        if s.get(\"all_selected\"):\n\
+          \            brief = (f\"데이터 {r.get('dataset', 'can_mh')}, 전체 {ts.get('n_demos',\
+          \ '-')}개 (총 {ts.get('total_frames', 0):,} 프레임)를 그대로 씀 (선별 안 함), \"\n   \
+          \                  f\"검수 {verdict}\" + (\", 검수 경고 있음(답변 아래에 코드가 붙인다)\" if\
+          \ warn_md else \"\"))\n    else:\n        # 선별 도구가 오류를 돌려주면 Dify는 노드를 성공으로\
+          \ 처리한다 → 선별 결과가 없어 검수 판정이 none. 도구가 준 이유를 그대로 보여 준다\n        why = re.sub(r\"\
+          ^Error executing tool \\w+:\\s*\", \"\", (sel_text or \"\").strip())\n \
+          \       issues_md = f\"이유: {why[:300]}\" if why else \"선별 결과가 없습니다. 고를 개수(10~선별\
+          \ 후보 수)를 확인해 다시 요청해 주세요.\"\n    return {\"verdict\": verdict, \"run_id\"\
+          : r.get(\"run_id\") or \"\", \"plan_md\": plan_md, \"issues_md\": issues_md,\
+          \ \"brief\": brief, \"warn_md\": warn_md}\n"
         code_language: python3
         outputs:
           issues_md:
@@ -1921,16 +1930,18 @@ workflow:
       width: 241
       zIndex: 0
     - data:
-        code: "def main(pend: list) -> dict:\n    p = pend[0] if pend else {}\n  \
-          \  if p.get(\"status\") == \"unsupported\":\n        # 접수 점검에서 막힘: 도구(코드)가\
-          \ 만든 안내를 그대로 답한다\n        return {\"status\": \"unsupported\", \"run_id\"\
-          : \"\", \"dataset\": \"\", \"default_budget\": \"0\", \"diag_md\": p.get(\"\
-          message_md\", \"\"), \"plan_md\": \"\", \"summary_md\": \"\"}\n    if p.get(\"\
+        code: "import json\n\n\ndef main(pend: list) -> dict:\n    p = pend[0] if\
+          \ pend else {}\n    if p.get(\"status\") == \"unsupported\":\n        #\
+          \ 접수 점검에서 막힘: 도구(코드)가 만든 안내를 그대로 답한다\n        return {\"status\": \"unsupported\"\
+          , \"run_id\": \"\", \"dataset\": \"\", \"default_budget\": \"0\", \"diag_md\"\
+          : p.get(\"message_md\", \"\"), \"plan_md\": \"\", \"summary_md\": \"\",\
+          \ \"plans\": \"\", \"plans_md\": \"\", \"methods_md\": \"\"}\n    if p.get(\"\
           status\") != \"pending\":\n        return {\"status\": \"none\", \"run_id\"\
           : \"\", \"dataset\": \"\", \"default_budget\": \"0\", \"diag_md\": \"\"\
-          , \"plan_md\": \"\", \"summary_md\": \"\"}\n    d = p.get(\"diagnosis\"\
-          ) or {}\n    cov = d.get(\"coverage\") or {}\n    dup = d.get(\"duplicates\"\
-          ) or {}\n    rec = p.get(\"recommend\") or {}\n    lines = [f\"**데이터** {p.get('dataset')}\
+          , \"plan_md\": \"\", \"summary_md\": \"\", \"plans\": \"\", \"plans_md\"\
+          : \"\", \"methods_md\": \"\"}\n    d = p.get(\"diagnosis\") or {}\n    cov\
+          \ = d.get(\"coverage\") or {}\n    dup = d.get(\"duplicates\") or {}\n \
+          \   rec = p.get(\"recommend\") or {}\n    lines = [f\"**데이터** {p.get('dataset')}\
           \ · 선별 후보 {p.get('n_candidates')}개\"]\n    if p.get(\"split_note\"):\n \
           \       lines.append(f\"- {p['split_note']}\")\n    lines.extend(w for w\
           \ in p.get(\"intake_warnings\") or [])\n    lines.append(\"\")\n    lines.append(\"\
@@ -1956,16 +1967,22 @@ workflow:
           ,\n               f\"- 추천 개수: {rec['budget']}개. {rec.get('reason')}\" if\
           \ rec.get(\"budget\") else f\"- 추천 개수 없음: {rec.get('reason')}\"]\n    lk\
           \ = p.get(\"lookup\") or {}\n    default = p.get(\"default_budget\")\n \
-          \   if p.get(\"requested\"):\n        lines.append(f\"- 요청한 개수 {p['requested']}개를\
-          \ 기본값으로 넣었습니다\")\n    if lk.get(\"status\") == \"tested\":\n        lines.append(f\"\
-          - {default}개는 학습 실험으로 확인한 개수입니다\")\n    elif lk.get(\"status\") == \"not_tested\"\
-          :\n        near = \", \".join(f\"{r['budget']}개\" for r in lk.get(\"rows\"\
+          \   if p.get(\"default_note\"):\n        lines.append(f\"- {p['default_note']}\"\
+          )\n    elif p.get(\"requested\"):\n        lines.append(f\"- 요청한 개수 {p['requested']}개를\
+          \ 기본값으로 넣었습니다\")\n    if str(default) == str(p.get(\"n_candidates\")):\n\
+          \        lines.append(f\"- {default}개는 선별 후보 전체입니다 (선별 안 함)\")\n    elif\
+          \ lk.get(\"status\") == \"tested\":\n        lines.append(f\"- {default}개는\
+          \ 학습 실험으로 확인한 개수입니다\")\n    elif lk.get(\"status\") == \"not_tested\":\n\
+          \        near = \", \".join(f\"{r['budget']}개\" for r in lk.get(\"rows\"\
           , []))\n        lines.append(f\"- {default}개는 학습 실험으로 확인하지 않은 개수입니다. 가까운\
           \ 실험: {near}\")\n    else:\n        lines.append(f\"- 이 데이터는 학습 실험 결과가 없어\
           \ 근거가 없습니다\")\n    return {\"status\": \"pending\", \"run_id\": p.get(\"\
           run_id\", \"\"), \"dataset\": p.get(\"dataset\", \"\"),\n            \"\
           default_budget\": str(default), \"diag_md\": \"\\n\".join(lines), \"plan_md\"\
-          : \"\\n\".join(lines),\n            \"summary_md\": \"\\n\".join(summary)}\n"
+          : \"\\n\".join(lines),\n            \"summary_md\": \"\\n\".join(summary),\
+          \ \"plans\": json.dumps(p.get(\"plans\") or [], ensure_ascii=False),\n \
+          \           \"plans_md\": p.get(\"plans_md\", \"\"), \"methods_md\": p.get(\"\
+          methods_md\", \"\")}\n"
         code_language: python3
         outputs:
           status:
@@ -1987,6 +2004,15 @@ workflow:
             children: null
             type: string
           summary_md:
+            children: null
+            type: string
+          plans:
+            children: null
+            type: string
+          plans_md:
+            children: null
+            type: string
+          methods_md:
             children: null
             type: string
         selected: false
@@ -2063,7 +2089,13 @@ workflow:
           {{#diag.diag_md#}}
 
 
-          **고를 개수** (10~선별 후보 수): {{#$output.budget#}}
+          {{#diag.plans_md#}}
+
+
+          {{#diag.methods_md#}}
+
+
+          **고를 개수** (10~선별 후보 수, 선별 후보 수를 그대로 넣으면 선별하지 않음): {{#$output.budget#}}
 
 
           [이 개수로 고르기]를 누르면 바로 선별·검수하고 학습 키트를 만듭니다. 학습은 하지 않으며 GPU를 쓰지 않습니다.'
@@ -2216,22 +2248,22 @@ workflow:
         code: "def main(kit: list, sel: list, pend: list) -> dict:\n    k = kit[0]\
           \ if kit else {}\n    s = sel[0] if sel else {}\n    p = pend[0] if pend\
           \ else {}\n    b = s.get(\"budget\")\n    n_sel = b.get(\"demos\") if isinstance(b,\
-          \ dict) else b\n    if k.get(\"status\") != \"ok\":\n        return {\"\
-          md\": f\"학습 키트를 만들지 못했습니다: {k.get('detail', k.get('status', '알 수 없음'))}\"\
-          ,\n                \"brief\": \"학습 키트를 만들지 못했다\", \"head\": f\"{n_sel}개로\
-          \ 골랐습니다\"}\n    rid = k.get(\"run_id\")\n    base = f\"/api/kit/{rid}\"\n\
-          \    files = k.get(\"kit_files\") or {}\n    data = k.get(\"data_file\"\
-          ) or {}\n    lines = [\"## 학습 키트\", \"\", \"아래 파일을 받아 Colab, Kaggle 또는 리눅스\
-          \ GPU 서버에서 노트북을 위에서부터 실행하면 됩니다.\", \"\"]\n    if data.get(\"exists\"):\n\
-          \        lines.append(f\"- [고른 데이터 {data['file']}]({base}/{data['file']})\
-          \ ({data.get('size_mb')}MB, 묶음별 필터 키 포함)\")\n    for name in (\"train_curated.ipynb\"\
-          , \"train_compare.ipynb\"):\n        f = files.get(name)\n        if f:\n\
-          \            mins = k.get('minutes_per_run')\n            t = f\"T4 GPU\
-          \ 약 {mins * f['runs']}분\" if mins else '시간은 측정 안 됨'\n            lines.append(f\"\
-          - [{f['title']} 노트북]({base}/{name}): 학습 {f['runs']}개, {t} → 결과를 올리면 {f['after']}\"\
-          )\n    lines.append(f\"- [학습 설정 train_settings.json]({base}/train_settings.json)\
-          \ · [사용법 README.txt]({base}/README.txt)\")\n    lines.append(\"\")\n   \
-          \ lines.append(f\"끝나면 결과 폴더의 `results_main_{k.get('fingerprint')}.json`을\
+          \ dict) else b\n    everything = bool(s.get(\"all_selected\"))\n    if k.get(\"\
+          status\") != \"ok\":\n        return {\"md\": f\"학습 키트를 만들지 못했습니다: {k.get('detail',\
+          \ k.get('status', '알 수 없음'))}\",\n                \"brief\": \"학습 키트를 만들지\
+          \ 못했다\", \"head\": f\"{n_sel}개로 골랐습니다\"}\n    rid = k.get(\"run_id\")\n\
+          \    base = f\"/api/kit/{rid}\"\n    files = k.get(\"kit_files\") or {}\n\
+          \    data = k.get(\"data_file\") or {}\n    lines = [\"## 학습 키트\", \"\"\
+          , \"아래 파일을 받아 Colab, Kaggle 또는 리눅스 GPU 서버에서 노트북을 위에서부터 실행하면 됩니다.\", \"\"\
+          ]\n    if data.get(\"exists\"):\n        lines.append(f\"- [{'데이터' if everything\
+          \ else '고른 데이터'} {data['file']}]({base}/{data['file']}) ({data.get('size_mb')}MB,\
+          \ 묶음별 필터 키 포함)\")\n    for name in (\"train_curated.ipynb\", \"train_compare.ipynb\"\
+          ):\n        f = files.get(name)\n        if f:\n            mins = k.get('minutes_per_run')\n\
+          \            t = f\"T4 GPU 예상 약 {mins * f['runs']}분\" if mins else '예상 시간\
+          \ 없음'\n            lines.append(f\"- [{f['title']} 노트북]({base}/{name}):\
+          \ 학습 {f['runs']}개, {t} → 결과를 올리면 {f['after']}\")\n    lines.append(f\"-\
+          \ [학습 설정 train_settings.json]({base}/train_settings.json) · [사용법 README.txt]({base}/README.txt)\"\
+          )\n    lines.append(\"\")\n    lines.append(f\"끝나면 결과 폴더의 `results_main_{k.get('fingerprint')}.json`을\
           \ 웹 화면에 올리면 판정합니다.\")\n    ev = s.get(\"evidence\") or {}\n    rows = ev.get(\"\
           rows\") or []\n    if rows:\n        lines += [\"\", \"## 근거 (이 방법으로 고른\
           \ 학습 실험)\", \"\",\n                  \"| 데이터 · 개수 | 선별 성공률 | 무작위 성공률 | 전체\
@@ -2248,25 +2280,30 @@ workflow:
           \   lines.append(f\"고른 개수({n_sel}개)는 직접 실험한 개수가 아니라 가까운 개수의 결과입니다.\")\n\
           \    elif ev.get(\"status\") == \"no_evidence\":\n        lines += [\"\"\
           , \"이 데이터는 학습 실험 결과가 없어, 이렇게 고르면 학습이 나아지는지는 확인되지 않았습니다. 비교 학습 노트북으로 직접 확인할\
-          \ 수 있습니다.\"]\n    rl = rule_line(p.get(\"rule_check\"))\n    if rl:\n  \
-          \      lines += [\"\", rl]\n    plan = ((p.get(\"diagnosis\") or {}).get(\"\
-          collection_plan\")) or []\n    if plan:\n        lines += [\"\", \"## 수집\
-          \ 계획 (선택)\", \"\", \"시범이 부족한 위치입니다. 더 모은다면 아래 개수만큼 (효과는 실험하지 않음)\", \"\"\
-          ]\n        lines += [f\"- {c['cell']}: x {c['x'][0]}~{c['x'][1]}, y {c['y'][0]}~{c['y'][1]}\
-          \ · 지금 {c['have']}개 → {c['collect']}개 더\" for c in plan]\n    brief = (f\"\
-          사람이 개수를 확정해 {n_sel}개를 골랐고 검수를 통과했다. 학습 키트(데이터, 노트북 2종, 설정)를 만들었다. \"\n \
-          \            f\"근거 {'있음' if rows else '없음'}. 수치는 답변 아래 표에 코드가 붙인다. 다음 단계는\
-          \ 사용자가 자기 환경에서 노트북을 실행하고 결과 파일을 올리는 것\")\n    basis = s.get(\"budget_basis\"\
-          )\n    return {\"md\": \"\\n\".join(lines), \"brief\": brief, \"head\":\
-          \ f\"{n_sel}개로 골랐습니다\" + (f\" · 개수 근거: {basis}\" if basis else \"\")}\n\n\
-          \ndef rule_line(rc):\n    if not rc:\n        return \"\"\n    if rc.get(\"\
-          status\") != \"checked\":\n        return f\"**규칙 점검: 점검 불가**: {rc.get('note')}\"\
-          \n    h = rc.get(\"skilled_share\") or {}\n    top, bot = h.get(\"top\"\
-          ), h.get(\"bottom\")\n    ci = rc.get(\"ci95\") or [0, 0]\n    extra = f\"\
-          \ 점수 상위 절반의 숙련자(better) 비율 {top:.0%}, 하위 절반 {bot:.0%}.\" if top is not None\
-          \ else \"\"\n    return (f\"**규칙 점검: {rc['verdict']}** (숙련도 라벨 {rc.get('n_labeled')}개,\
-          \ 품질 점수와 숙련도 순위 상관 \"\n            f\"{rc.get('score_spearman')}, 95% 구간\
-          \ {ci[0]}~{ci[1]}).{extra} {rc.get('note')}\")\n"
+          \ 수 있습니다.\"]\n    if everything:\n        lines += [\"\", \"후보를 모두 써서 선별하지\
+          \ 않았습니다. 비교할 선별이 없어 노트북은 하나입니다.\"]\n    rl = rule_line(p.get(\"rule_check\"\
+          ))\n    if rl:\n        lines += [\"\", rl]\n    plan = ((p.get(\"diagnosis\"\
+          ) or {}).get(\"collection_plan\")) or []\n    if plan:\n        lines +=\
+          \ [\"\", \"## 수집 계획 (선택)\", \"\", \"시범이 부족한 위치입니다. 더 모은다면 아래 개수만큼 (효과는 실험하지\
+          \ 않음)\", \"\"]\n        lines += [f\"- {c['cell']}: x {c['x'][0]}~{c['x'][1]},\
+          \ y {c['y'][0]}~{c['y'][1]} · 지금 {c['have']}개 → {c['collect']}개 더\" for\
+          \ c in plan]\n    brief = (f\"사람이 개수를 확정해 {n_sel}개를 골랐고 검수를 통과했다. 학습 키트(데이터,\
+          \ 노트북 2종, 설정)를 만들었다. \"\n             f\"근거 {'있음' if rows else '없음'}. 수치는\
+          \ 답변 아래 표에 코드가 붙인다. 다음 단계는 사용자가 자기 환경에서 노트북을 실행하고 결과 파일을 올리는 것\")\n    basis\
+          \ = s.get(\"budget_basis\")\n    head = f\"{n_sel}개로 골랐습니다\" + (f\" · 개수\
+          \ 근거: {basis}\" if basis else \"\")\n    if everything:\n        head =\
+          \ f\"전체 {n_sel}개를 그대로 씁니다 (선별 안 함)\"\n        brief = (\"사람이 전체 사용을 확정했고\
+          \ 선별하지 않았다. 검수를 통과했다. 학습 키트(데이터, 노트북 1종, 설정)를 만들었다. \"\n               \
+          \  \"다음 단계는 사용자가 자기 환경에서 노트북을 실행하고 결과 파일을 올리는 것\")\n    return {\"md\":\
+          \ \"\\n\".join(lines), \"brief\": brief, \"head\": head}\n\n\ndef rule_line(rc):\n\
+          \    if not rc:\n        return \"\"\n    if rc.get(\"status\") != \"checked\"\
+          :\n        return f\"**규칙 점검: 점검 불가**: {rc.get('note')}\"\n    h = rc.get(\"\
+          skilled_share\") or {}\n    top, bot = h.get(\"top\"), h.get(\"bottom\"\
+          )\n    ci = rc.get(\"ci95\") or [0, 0]\n    extra = f\" 점수 상위 절반의 숙련자(better)\
+          \ 비율 {top:.0%}, 하위 절반 {bot:.0%}.\" if top is not None else \"\"\n    return\
+          \ (f\"**규칙 점검: {rc['verdict']}** (숙련도 라벨 {rc.get('n_labeled')}개, 품질 점수와\
+          \ 숙련도 순위 상관 \"\n            f\"{rc.get('score_spearman')}, 95% 구간 {ci[0]}~{ci[1]}).{extra}\
+          \ {rc.get('note')}\")\n"
         code_language: python3
         outputs:
           md:
@@ -2396,10 +2433,14 @@ workflow:
       width: 241
       zIndex: 0
     - data:
-        code: "import re\n\n\ndef main(text: str) -> dict:\n    # 보고 LLM이 지시와 달리 코드\
-          \ 블록이나 표를 지어내는 때가 있다 (2026-10-17 실제 대화 2번). 표·목록은 아래에 코드가 붙이므로 걸러 낸다\n \
-          \   t = re.sub(r\"```.*?(```|$)\", \"\", text or \"\", flags=re.S)\n   \
-          \ lines = [ln for ln in t.splitlines() if not ln.lstrip().startswith(\"\
+        code: "import re\n\n\ndef main(text: str, head: str = \"\") -> dict:\n   \
+          \ if \"(선별 안 함)\" in (head or \"\"):\n        # 선별하지 않은 경우 보고 LLM이 \"선별했다\"\
+          고 쓰는 일이 있어(2026-12-05 실제 대화) 코드 문장으로 바꾼다\n        return {\"text\": \"후보\
+          \ 전체를 그대로 쓰기로 확정해 검수를 통과했고 학습 키트를 만들었습니다. 선별은 하지 않았습니다. \"\n           \
+          \             \"자기 환경에서 노트북을 실행한 뒤 결과 파일을 올리면 성공률을 확인합니다. 학습 키트는 아래 참고\"\
+          }\n    # 보고 LLM이 지시와 달리 코드 블록이나 표를 지어내는 때가 있다 (2026-10-17 실제 대화 2번). 표·목록은\
+          \ 아래에 코드가 붙이므로 걸러 낸다\n    t = re.sub(r\"```.*?(```|$)\", \"\", text or \"\
+          \", flags=re.S)\n    lines = [ln for ln in t.splitlines() if not ln.lstrip().startswith(\"\
           |\") and not re.match(r\"^\\s*#\", ln)]\n    out = re.sub(r\"\\n{3,}\",\
           \ \"\\n\\n\", \"\\n\".join(lines)).strip()\n    return {\"text\": out or\
           \ \"선별과 검수를 마치고 학습 키트를 만들었습니다. 학습 키트와 근거는 아래 참고\"}\n"
@@ -2416,6 +2457,10 @@ workflow:
           - report
           - text
           variable: text
+        - value_selector:
+          - kit_md
+          - head
+          variable: head
       height: 51
       id: rep_clean
       position:
