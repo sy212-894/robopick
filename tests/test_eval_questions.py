@@ -82,3 +82,19 @@ def test_reference_numbers_come_from_evidence():
                     body.append(line)
             source |= _numbers(" ".join(body))
         assert not _numbers(x["reference"]) - source, (x["id"], _numbers(x["reference"]) - source)
+
+
+@pytest.mark.skipif(not KNOWLEDGE.is_dir(), reason="지식베이스 원문 폴더가 없다")
+def test_holdout_is_separate_and_grounded():
+    """수정 효과를 따로 보는 질문(holdout.jsonl): 본 질문과 겹치지 않고, 정답 숫자는 근거 절에 있어야 한다."""
+    hold = [json.loads(x) for x in (REPO / "eval" / "holdout.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert len(hold) == 20 and len({x["id"] for x in hold}) == 20
+    assert not {x["question"] for x in hold} & {x["question"] for x in rows()}
+    for x in hold:
+        source = set()
+        for e in x["evidence"]:
+            text = (KNOWLEDGE / e["doc"]).read_text(encoding="utf-8-sig")
+            assert f"## {e['section']}\n" in text, (x["id"], e["section"])
+            source |= _numbers(text.split(f"## {e['section']}\n", 1)[1].split("\n## ", 1)[0])
+        if x["answerable"]:
+            assert not _numbers(x["reference"]) - source, (x["id"], _numbers(x["reference"]) - source)

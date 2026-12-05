@@ -124,13 +124,9 @@ def condition_stats(demos: list[dict], grid: int) -> list[dict]:
 
 
 def _rank(a: np.ndarray) -> np.ndarray:
-    order = a.argsort(kind="mergesort")
-    ranks = np.empty(len(a))
-    ranks[order] = np.arange(len(a))
-    for v in np.unique(a):  # 동점은 평균 순위
-        idx = a == v
-        ranks[idx] = ranks[idx].mean()
-    return ranks
+    # 동점은 평균 순위. 값마다 배열을 훑으면 부트스트랩(수천 번 호출)에서 수십 초가 걸려 한 번에 계산한다
+    _, group, count = np.unique(a, return_inverse=True, return_counts=True)
+    return (np.cumsum(count) - (count + 1) / 2)[group.reshape(-1)]
 
 
 def spearman(x, y) -> float:

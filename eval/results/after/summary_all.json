@@ -1,0 +1,48 @@
+{
+ "run": "after",
+ "at": "2026-12-05T14:14:59",
+ "judge": "openai/gpt-4.1-mini",
+ "embedding": "openai/text-embedding-3-large",
+ "relevancy_extra_instruction": "Write the generated question in the same language as the given answer.",
+ "questions": 32,
+ "repeats": 3,
+ "cost_usd_by_key_usage": 0.42126,
+ "metrics": {
+  "faithfulness": {
+   "mean": 0.9533,
+   "rep_min": 0.9479,
+   "rep_max": 0.9609,
+   "median": 1.0,
+   "p10": 0.7222,
+   "n": 32,
+   "failed_scores": 0
+  },
+  "answer_relevancy": {
+   "mean": 0.7996,
+   "rep_min": 0.7974,
+   "rep_max": 0.8012,
+   "median": 0.8122,
+   "p10": 0.6301,
+   "n": 32,
+   "failed_scores": 0
+  },
+  "context_precision": {
+   "mean": 0.8516,
+   "rep_min": 0.8403,
+   "rep_max": 0.8585,
+   "median": 1.0,
+   "p10": 0.0,
+   "n": 32,
+   "failed_scores": 0
+  },
+  "context_recall": {
+   "mean": 0.9323,
+   "rep_min": 0.9219,
+   "rep_max": 0.9375,
+   "median": 1.0,
+   "p10": 0.5,
+   "n": 32,
+   "failed_scores": 0
+  }
+ }
+}
