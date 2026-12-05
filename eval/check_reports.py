@@ -2,6 +2,7 @@
 
 실행 (curation-agent 폴더, conda env curation, Dify와 도구 서버가 켜져 있어야 함):
   python -m eval.check_reports --run baseline
+대조 도구를 고친 뒤 저장된 답만 다시 검사: --recheck
 결과: eval/results/<run>/reports.jsonl, reports_summary.json. 끝난 요청은 다시 실행하지 않는다.
 
 - 개수 확인 카드는 이 스크립트가 누른다 (평가용. 실제 사용에서는 사람이 누른다)
@@ -102,9 +103,20 @@ async def one(settings, query: str, budget: str | None) -> dict:
 
 def large_numbers(answer: str) -> int:
     """대조 도구가 실제로 검사하는 숫자(절댓값 10 초과)의 수."""
-    from curation_tools.check_report import NUM
+    from curation_tools.check_report import NUM, report_body
 
-    return sum(abs(float(m.replace(",", ""))) > 10 for m in NUM.findall(answer))
+    return sum(abs(float(m.replace(",", ""))) > 10 for m in NUM.findall(report_body(answer)))
+
+
+def recheck(rows: list[dict], events_path: Path, runs_root: Path) -> list[dict]:
+    """저장된 답을 지금의 대조 도구로 다시 검사한다 (Dify를 부르지 않는다)."""
+    from curation_tools import check_report
+
+    for r in rows:
+        if r.get("check"):
+            ids = check_report.run_ids(r["conversation_id"], events_path)
+            r["check"] = check_report.check(r["answer"], ids, runs_root)
+    return rows
 
 
 def summarize(rows: list[dict]) -> dict:
@@ -119,7 +131,7 @@ def summarize(rows: list[dict]) -> dict:
             "not_checked": [r["id"] for r in rows if r not in checked]}
 
 
-async def run(name: str) -> None:
+async def run(name: str, again: bool = False) -> None:
     from webapi.config import load
 
     settings = load()
@@ -127,6 +139,9 @@ async def run(name: str) -> None:
     out.mkdir(parents=True, exist_ok=True)
     path = out / "reports.jsonl"
     rows = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
+    if again:
+        rows = recheck(rows, settings.events_path, settings.runs_root)
+        path.write_text("".join(json.dumps(r, ensure_ascii=False) + chr(10) for r in rows), encoding="utf-8")
     done = {r["id"] for r in rows}
     for rid, query, budget in REQUESTS:
         if rid in done:
@@ -150,7 +165,9 @@ async def run(name: str) -> None:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--run", required=True)
-    asyncio.run(run(p.parse_args().run))
+    p.add_argument("--recheck", action="store_true", help="저장된 답을 다시 대조한 뒤 요약")
+    a = p.parse_args()
+    asyncio.run(run(a.run, a.recheck))
 
 
 if __name__ == "__main__":

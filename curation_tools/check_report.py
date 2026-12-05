@@ -22,6 +22,7 @@ from curation_tools import review, train_eval
 RUNS_ROOT = Path("C:/curation-data/runs")
 EVENTS = Path("C:/curation-data/logs/events.jsonl")
 NUM = re.compile(r"(?<![\w.])[-+]?\d[\d,]*(?:\.\d+)?")
+FOOTER = "**숫자 대조**"  # 대조 결과 단락의 머리말. 이 단락은 보고가 아니므로 다시 검사하지 않는다
 
 
 def run_ids(session_id: str, events: Path = EVENTS) -> list[str]:
@@ -114,9 +115,14 @@ def allowed_numbers(ids: list[str], runs_root: Path = RUNS_ROOT, evidence_path: 
     return out
 
 
+def report_body(answer: str) -> str:
+    """붙어 있는 대조 결과 단락을 뺀 보고 본문."""
+    return answer.split(FOOTER, 1)[0]
+
+
 def check(answer: str, ids: list[str], runs_root: Path = RUNS_ROOT) -> dict:
     ok = allowed_numbers(ids, runs_root)
-    found = [m for m in NUM.findall(answer)]
+    found = NUM.findall(report_body(answer))
     bad = []
     for m in found:
         v = round(float(m.replace(",", "")), 4)
@@ -131,8 +137,8 @@ def check(answer: str, ids: list[str], runs_root: Path = RUNS_ROOT) -> dict:
 def footer(result: dict) -> str:
     """보고 아래에 붙이는 대조 결과 한 단락."""
     if not result["run_ids"]:
-        return "**숫자 대조**: 이 대화의 실행 기록이 없어 대조하지 못했습니다."
-    head = f"**숫자 대조**: 보고의 숫자 중 10을 넘는 {result['checked']}개를 실행 기록·근거표와 대조했습니다"
+        return FOOTER + ": 이 대화의 실행 기록이 없어 대조하지 못했습니다."
+    head = f"{FOOTER}: 보고의 숫자 중 10을 넘는 {result['checked']}개를 실행 기록·근거표와 대조했습니다"
     if not result["unmatched"]:
         return head + " (10 이하는 대조하지 않음). 모두 원본에 있는 값입니다."
     bad = ", ".join(dict.fromkeys(result["unmatched"]))

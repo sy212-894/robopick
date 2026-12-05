@@ -30,3 +30,9 @@ def test_footer():
     assert "모두 원본" in C.footer({"run_ids": ["R-1"], "checked": 3, "unmatched": []})
     assert "99" in C.footer({"run_ids": ["R-1"], "checked": 3, "unmatched": ["99", "99"]})
     assert "대조하지 못" in C.footer({"run_ids": [], "checked": 0, "unmatched": []})
+
+
+def test_footer_is_not_checked_again(tmp_path):
+    answer = "본문" + chr(10) * 2 + C.footer({"run_ids": ["r"], "checked": 41, "unmatched": []})
+    result = C.check(answer, [], tmp_path)
+    assert result["numbers"] == 0 and result["unmatched"] == []
