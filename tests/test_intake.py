@@ -144,3 +144,23 @@ def test_support_table_matches_rules():
     assert doc == I.support()
     no = " ".join(r["item"] + r["detail"] for r in doc["groups"][2]["rows"])
     assert "Panda" in no and "Transport" in no and "Tool Hang" in no and "LeRobot" in no
+
+
+def _group_instead_of(key):
+    def edit(f):
+        del f["data/demo_0"][key]
+        f["data/demo_0"].create_group(key)
+    return edit
+
+
+def _obs_is_a_value(f):
+    del f["data/demo_0/obs"]
+    f["data/demo_0"].create_dataset("obs", data=[1.0])
+
+
+@pytest.mark.parametrize("edit", [_group_instead_of("actions"), _group_instead_of("obs/object"), _obs_is_a_value,
+                                  lambda f: set_env(f, env_kwargs={"robots": 5})],
+                         ids=["actions_group", "object_group", "obs_value", "robots_number"])
+def test_malformed_file_is_blocked_without_crashing(tmp_path, edit):
+    r = I.check(edited(tmp_path, edit))
+    assert r["supported"] is False and r["problems"] and "Error" not in r["message_md"]

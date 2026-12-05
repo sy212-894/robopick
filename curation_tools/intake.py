@@ -129,7 +129,7 @@ def check(path: Path) -> dict:
                     if candidates < rules["min_demos"]:
                         problems.append(problem("FEW", f"선별 후보가 {candidates}개입니다. {rules['min_demos']}개 이상이어야 합니다",
                                                 "시범을 더 모아 주세요"))
-    except (OSError, KeyError, RuntimeError):
+    except (OSError, KeyError, RuntimeError, TypeError, ValueError, AttributeError):  # 항목의 종류나 모양이 예상과 다른 파일
         problems.append(not_robomimic("파일을 읽을 수 없습니다 (손상되었거나 robomimic 구조가 아님)"))
     return {"supported": not problems, "problems": problems, "warnings": warnings, "info": info,
             "message_md": message(path.name, problems, warnings)}

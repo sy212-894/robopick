@@ -127,6 +127,8 @@ export default function Demo() {
   }
 
   function onEvent(e: DifyEvent) {
+    // Dify 이벤트의 data는 이벤트·노드 종류마다 모양이 달라 여기서만 any로 읽는다
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const d = (e.data ?? {}) as Record<string, any>
     if (typeof e.conversation_id === 'string' && e.conversation_id) setConvId(e.conversation_id)
     switch (e.event) {
@@ -187,7 +189,7 @@ export default function Demo() {
         setAnswer(String(e.answer ?? ''))
         break
       case 'message_end': {
-        const u = (e.metadata as any)?.usage
+        const u = (e.metadata as { usage?: { total_price?: string | number } } | undefined)?.usage
         if (u?.total_price) setCost(Number(u.total_price))
         break
       }

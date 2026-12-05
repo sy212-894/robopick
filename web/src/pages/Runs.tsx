@@ -188,7 +188,7 @@ export default function Runs() {
   const [params] = useSearchParams()
   const [sel, setSel] = useState<string | null>(params.get('sid'))
 
-  const all = data?.runs ?? []
+  const all = useMemo(() => data?.runs ?? [], [data])
   const datasets = useMemo(() => [...new Set(all.map((r) => r.dataset).filter((d): d is string => !!d))].sort(), [all])
   const rows = all.filter((r) => (ds === 'all' || r.dataset === ds) && (ap === 'all' || (r.approval ?? 'none') === ap))
   // 처음에는 선별까지 간 가장 최근 대화를 보여준다
