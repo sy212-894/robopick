@@ -3,6 +3,7 @@
 실행 (curation-agent 폴더, conda env ragas-eval):
   python -m eval.score_ragas --run baseline --limit 3            3문항 시험: 실제 비용으로 전체 비용을 추정
   python -m eval.score_ragas --run baseline --repeat 3           전부, 같은 답을 3번 채점
+  python -m eval.score_ragas --run baseline --refill            실패한 점수만 다시 채점
   python -m eval.score_ragas --run baseline --dry-run            채점 없이 입력만 확인 (키 불필요)
 
 키: eval/.env의 OPENROUTER_API_KEY (git에 올리지 않음) 또는 환경 변수. 키는 출력하지 않는다.
@@ -111,12 +112,54 @@ def summarize(reps: list[list[dict]]) -> dict:
     return out
 
 
+def failed(v) -> bool:
+    return v is None or (isinstance(v, float) and math.isnan(v))
+
+
+def score(samples: list[dict], key: str) -> list[dict]:
+    """한 번 채점한다. 판사 접속 객체는 부를 때마다 새로 만든다.
+    이전 호출의 객체를 다시 쓰면 첫 작업이 'Event loop is closed'로 실패한다 (2026-12-05 baseline 2, 3회째에서 확인)."""
+    from ragas import EvaluationDataset, evaluate
+
+    metrics, llm, emb = build_metrics(key)
+    data = EvaluationDataset.from_list([{k: v for k, v in s.items() if k != "id"} for s in samples])
+    res = evaluate(dataset=data, metrics=metrics, llm=llm, embeddings=emb, raise_exceptions=False)
+    return [{"id": s["id"], **{m: sc.get(m) for m in METRICS}} for s, sc in zip(samples, res.scores)]
+
+
+def refill(run: str, tag: str, samples: list[dict], key: str) -> None:
+    """실패한 점수만 같은 답으로 다시 채점해 채우고 요약을 고친다. 이미 있는 점수는 바꾸지 않는다."""
+    summary_path = RESULTS / run / f"summary_{tag}.json"
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    before, reps, filled = key_usage(key), [], summary.get("refilled", [])
+    for rep in range(1, summary["repeats"] + 1):
+        path = RESULTS / run / f"scores_{tag}_rep{rep}.json"
+        rows = json.loads(path.read_text(encoding="utf-8"))
+        holes = {r["id"]: [m for m in METRICS if failed(r[m])] for r in rows}
+        todo = [s for s in samples if holes.get(s["id"])]
+        if todo:
+            new = {r["id"]: r for r in score(todo, key)}
+            for r in rows:
+                for m in holes[r["id"]]:
+                    if not failed(new[r["id"]][m]):
+                        r[m] = new[r["id"]][m]
+                        filled.append(f"rep{rep} {r['id']} {m}")
+            path.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
+        reps.append(rows)
+    summary["refilled"] = filled
+    summary["refill_cost_usd_by_key_usage"] = round(key_usage(key) - before, 5)
+    summary["metrics"] = summarize(reps)
+    summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(json.dumps(summary, ensure_ascii=False, indent=1))
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--run", required=True)
     p.add_argument("--limit", type=int)
     p.add_argument("--repeat", type=int, default=1)
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--refill", action="store_true", help="저장된 채점에서 실패한 점수만 다시 채점")
     a = p.parse_args()
     samples = load_samples(a.run, a.limit)
     print(f"채점 대상 {len(samples)}문항, 반복 {a.repeat}, 판사 {JUDGE_MODEL}, 임베딩 {EMBED_MODEL}")
@@ -130,16 +173,14 @@ def main() -> None:
         raise SystemExit("OPENROUTER_API_KEY가 없습니다 (eval/.env 파일에 직접 적으세요)")
     if not samples:
         raise SystemExit("채점할 답이 없습니다")
-    from ragas import EvaluationDataset, evaluate
-
-    metrics, llm, emb = build_metrics(key)
-    data = EvaluationDataset.from_list([{k: v for k, v in s.items() if k != "id"} for s in samples])
-    before = key_usage(key)
     tag = f"limit{a.limit}" if a.limit else "all"
+    if a.refill:
+        refill(a.run, tag, samples, key)
+        return
+    before = key_usage(key)
     reps = []
     for rep in range(1, a.repeat + 1):
-        res = evaluate(dataset=data, metrics=metrics, llm=llm, embeddings=emb, raise_exceptions=False)
-        rows = [{"id": s["id"], **{m: sc.get(m) for m in METRICS}} for s, sc in zip(samples, res.scores)]
+        rows = score(samples, key)
         reps.append(rows)
         (RESULTS / a.run / f"scores_{tag}_rep{rep}.json").write_text(
             json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
