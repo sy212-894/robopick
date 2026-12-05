@@ -35,7 +35,7 @@ def main() -> int:
     bad = 0
     for target, kind in sorted({(x["to"], x["type"]) for x in links}):
         out = gbrain("graph-query", target, "--type", kind, "--direction", "in", "--depth", "1")
-        got = {w for line in out.splitlines() if f"--{kind}--" in line for w in line.split() if w.startswith("robopick/")}
+        got = {w for line in out.splitlines() if f"-{kind}--" in line for w in line.split() if w.startswith("robopick/")}
         want = {x["from"] for x in links if x["to"] == target and x["type"] == kind}
         ok = got == want
         bad += not ok
