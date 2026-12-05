@@ -21,6 +21,7 @@ type Detail = {
   lengthNote: string
   tabs: { id: string; label: string }[]
   body: ReactNode
+  checkText: string // 직접 확인하기의 첫 문장: 이 데이터에서 무엇이 아직 확인되지 않았는지
 }
 
 const ORDER = ['x0y2', 'x1y2', 'x2y2', 'x0y1', 'x1y1', 'x2y1', 'x0y0', 'x1y0', 'x2y0']
@@ -347,36 +348,36 @@ function LiftExp() {
   )
 }
 
-// ---------- Lift: 자기 환경에서 직접 확인하는 방법 ----------
+// ---------- 공통: 자기 환경에서 직접 확인하는 방법 ----------
 
-const LIFT_STEPS = [
-  ['01', '선별하기에서 키트 받기', '기본 150개로 고르면 데이터 파일과 노트북 두 종류가 함께 나옵니다.'],
+const CHECK_STEPS = [
+  ['01', '선별하기에서 키트 받기', '진단을 보고 개수를 확정하면 선별한 데이터 파일과 학습 노트북이 함께 나옵니다.'],
   ['02', '비교 노트북 실행', '선별·무작위·전체를 같은 설정과 같은 시험 위치로 학습하고 평가합니다.'],
   ['03', '결과 올리기', '무작위보다 나은지, 전체 대비 하락이 5%p 이내인지 판정 카드로 받습니다.'],
 ]
 
-function LiftCheck() {
+function DirectCheck({ d }: { d: Detail }) {
+  const task = d.id.replace('_mh', '')
+  const name = task.charAt(0).toUpperCase() + task.slice(1)
   return (
     <section id="check" className={sectionCls}>
       <h2 className={h2}>직접 확인하기</h2>
-      <p className={`${lead} mb-7`}>
-        위 결과는 160 epoch 시점의 것입니다. 다른 길이로 학습하거나 다른 개수를 쓰려면 직접 비교해 보는 편이 정확합니다. 학습 키트의 비교 노트북이 선별, 무작위, 전체를 같은 조건으로 학습하고, 결과 파일을 올리면 같은 기준으로 판정합니다.
-      </p>
+      <p className={`${lead} mb-7`}>{d.checkText} 학습 키트의 비교 노트북이 같은 조건으로 학습하고, 결과 파일을 올리면 같은 기준으로 판정합니다.</p>
       <div className="grid gap-5 md:grid-cols-3">
-        {LIFT_STEPS.map(([n, t, d]) => (
+        {CHECK_STEPS.map(([n, t, text]) => (
           <div key={n} className={box}>
             <div className="mb-2 font-mono text-[13px] text-sub">{n}</div>
             <div className="mb-2 text-base font-semibold">{t}</div>
-            <p className="m-0 text-sm leading-[1.7] text-body">{d}</p>
+            <p className="m-0 text-sm leading-[1.7] text-body">{text}</p>
           </div>
         ))}
       </div>
       <div className="mt-7">
         <Link
-          to="/select?q=lift 데이터로 학습할 시범 골라줘"
+          to={`/select?q=${task} 데이터로 학습할 시범 골라줘`}
           className="inline-flex h-12 items-center rounded-md bg-ink px-[22px] text-base font-medium text-white hover:no-underline"
         >
-          Lift로 선별 시작
+          {name} 데이터로 선별 시작
         </Link>
       </div>
     </section>
@@ -390,6 +391,7 @@ const EXP_TABS = [
   { id: 'diag', label: '진단' },
   { id: 'how', label: '고르는 방법' },
   { id: 'exp', label: '학습 실험' },
+  { id: 'check', label: '직접 확인하기' },
 ]
 
 const DETAILS: Record<string, Detail> = {
@@ -414,6 +416,7 @@ const DETAILS: Record<string, Detail> = {
     lengthNote: '숙련도 라벨은 각 90개씩입니다. 라벨은 선별에 쓰지 않고, 고른 결과를 확인하는 데만 씁니다 (규칙 점검: 점수 상위 절반의 숙련자 비율 56%, 하위 10%).',
     tabs: EXP_TABS,
     body: <CanExp />,
+    checkText: '위 결과는 이 서버의 학습 설정에서 나온 것입니다. 다른 개수나 학습 길이를 쓰려면 직접 비교해 보는 편이 정확합니다.',
   },
   square_mh: {
     id: 'square_mh',
@@ -436,6 +439,7 @@ const DETAILS: Record<string, Detail> = {
     lengthNote: '숙련도 라벨은 각 90개씩이며 선별에는 쓰지 않습니다. 규칙 점검: 점수 상위 절반의 숙련자 비율 61%, 하위 6%.',
     tabs: EXP_TABS,
     body: <SquareExp />,
+    checkText: '재실험에서 선별과 무작위가 구분되지 않았습니다. 자신의 설정에서 선별이 도움이 되는지는 직접 비교해 확인해야 합니다.',
   },
   lift_mh: {
     id: 'lift_mh',
@@ -456,18 +460,9 @@ const DETAILS: Record<string, Detail> = {
     signalCaption: '스피어만 순위 상관, 학습 후보 270개. 신호 목록은 Can에서 정한 그대로',
     lengths: [72, 94, 147],
     lengthNote: 'Can(143 / 181 / 301 프레임)의 절반 정도 길이입니다. 숙련도 라벨은 각 90개씩이며 선별에는 쓰지 않습니다.',
-    tabs: [
-      { id: 'diag', label: '진단' },
-      { id: 'how', label: '고르는 방법' },
-      { id: 'exp', label: '학습 실험' },
-      { id: 'check', label: '직접 확인하기' },
-    ],
-    body: (
-      <>
-        <LiftExp />
-        <LiftCheck />
-      </>
-    ),
+    tabs: EXP_TABS,
+    body: <LiftExp />,
+    checkText: '위 결과는 160 epoch 시점의 것입니다. 다른 길이로 학습하거나 다른 개수를 쓰려면 직접 비교해 보는 편이 정확합니다.',
   },
 }
 
@@ -482,6 +477,7 @@ export default function Dataset() {
       <Diagnosis d={d} />
       <How d={d} />
       {d.body}
+      <DirectCheck d={d} />
     </main>
   )
 }

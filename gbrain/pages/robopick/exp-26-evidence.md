@@ -6,7 +6,7 @@ source: curation-agent/docs/26_evidence.md
 tags: [robopick, 실험]
 ---
 
-# 6단계: 근거 반영 (6-1, 6-2 완료, 6-3은 Square·Lift 반영, 사용자 화면 확인 대기)
+# 6단계: 근거 반영 (완료, 2026-12-06 사용자 화면 확인)
 
 범위는 [specs/06_evidence](../specs/06_evidence/requirements.md). 10주차에 만든 gbrain(`C:\gbrain\brain.pglite`)에 이어서 더했다 (2026-12-06).
 
@@ -83,7 +83,8 @@ B2 본 실험 (160 epoch, epoch당 100 step, 시험 500 step, 평가 seed 12395,
 - B2 본 실험 약 2.1시간 (시드 2, 3은 Kaggle 로그의 마지막 시각 47.4, 40.7분. 시드 1은 학습+평가 합 37분이라 준비 시간이 빠져 있다). 파일럿 시간은 포함하지 않았다
 
 ## 남은 것
-- 6-3: 사용자 화면 확인
+- 6단계의 남은 항목은 없다 (6-3은 2026-12-06 사용자 화면 확인)
+- 화면 확인 뒤의 수정: Lift에만 있던 "직접 확인하기"를 Can, Square 화면에도 똑같이 넣었다
 - 6-3 준비 (2026-12-06, 남은 결과를 보기 전): 반영 규칙을 [judgement_rules.md](../specs/01_baseline/judgement_rules.md)에 적고 코드를 넣었다 (`tests/test_evidence_stage2.py`). 지금 근거표의 행은 바뀌지 않는다
 - 달라지는 문장: 하락 기준만으로 추천하는 Can 135는 추천 이유에 "무작위로 고른 것보다 낫다고는 확인되지 않음"이 붙는다
 
