@@ -1,0 +1,23 @@
+[
+ {
+  "id": "S01",
+  "faithfulness": 1.0,
+  "answer_relevancy": 0.5279399945850677,
+  "context_precision": 0.9999999999,
+  "context_recall": 1.0
+ },
+ {
+  "id": "S18",
+  "faithfulness": 1.0,
+  "answer_relevancy": 0.8746968327017645,
+  "context_precision": 0.9166666666361111,
+  "context_recall": 1.0
+ },
+ {
+  "id": "M05",
+  "faithfulness": 0.6666666666666666,
+  "answer_relevancy": 0.8628256558688733,
+  "context_precision": 0.99999999995,
+  "context_recall": 1.0
+ }
+]
