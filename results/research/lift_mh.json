@@ -1,14 +1,77 @@
 {
  "dataset": "lift_mh",
  "evidence": {
-  "status": "근거 없음",
+  "status": "근거 있음",
   "recommend": {
-   "budget": null,
-   "basis": null,
-   "reason": "이 데이터는 학습 실험 결과가 없어 추천할 개수가 없습니다. 기본값 150개를 쓰며, 확인된 근거는 없습니다"
+   "budget": 150,
+   "basis": "drop_vs_full",
+   "reason": "150개에서 전체 데이터 대비 하락이 5%p 이내로 확인됨 (신뢰구간 위쪽 끝 -35.8%p, B2 Lift (160 epoch, 시험 500 step)). 학습 중간인 160 epoch 한 시점의 결과이며, 더 길게 학습했을 때도 선별이 낫다는 근거는 아님"
   },
-  "rows": [],
-  "table_built_at": "2026-12-06T02:09:40"
+  "rows": [
+   {
+    "budget": 150,
+    "experiment": "B2 Lift (160 epoch, 시험 500 step)",
+    "source": "results/stage2/b2",
+    "rates": {
+     "curated": {
+      "set": "curated_150",
+      "success": 287,
+      "rollouts": 300,
+      "rate": 0.9567,
+      "ci95": [
+       0.9273,
+       0.9745
+      ]
+     },
+     "random": {
+      "set": "random_150",
+      "success": 234,
+      "rollouts": 300,
+      "rate": 0.78,
+      "ci95": [
+       0.7297,
+       0.8232
+      ]
+     },
+     "train": {
+      "set": "train",
+      "success": 162,
+      "rollouts": 300,
+      "rate": 0.54,
+      "ci95": [
+       0.4835,
+       0.5955
+      ]
+     }
+    },
+    "gain_vs_random": {
+     "diff": 0.1767,
+     "ci95": [
+      0.1279,
+      0.2255
+     ],
+     "verdict": "차이 있음 (높음)",
+     "n_seeds": 3
+    },
+    "drop_vs_full": {
+     "diff": -0.4167,
+     "ci95": [
+      -0.4755,
+      -0.3578
+     ],
+     "verdict": "더 나쁨",
+     "n_seeds": 3,
+     "confirmed": true
+    },
+    "conditions": {
+     "epoch": 160,
+     "horizon": 500,
+     "eval_n": 100
+    },
+    "notice": "학습 중간인 160 epoch 한 시점의 결과이며, 더 길게 학습했을 때도 선별이 낫다는 근거는 아님"
+   }
+  ],
+  "table_built_at": "2026-12-06T03:03:51"
  },
  "sources": {
   "status": "직접 읽음",
@@ -19,7 +82,8 @@
    "robopick/exp-20-rule-check",
    "robopick/exp-23-baseline",
    "robopick/exp-24-intake",
-   "robopick/exp-25-formats"
+   "robopick/exp-25-formats",
+   "robopick/exp-26-evidence"
   ],
   "history": [
    {
@@ -46,12 +110,15 @@
     "date": "2026-12-05",
     "page": "robopick/exp-25-formats",
     "file": "results/rule_check_b6.json"
+   },
+   {
+    "date": "2026-12-06",
+    "page": "robopick/exp-26-evidence",
+    "file": "results/evidence.json"
    }
   ],
-  "read_at": "2026-12-06T02:17:29"
+  "read_at": "2026-12-06T03:07:07"
  },
- "gaps": [
-  "이 데이터는 근거표에 학습 실험 행이 없다"
- ],
+ "gaps": [],
  "rule": "수치는 근거표와 판정 코드의 것이고, gbrain은 출처만 알려 준다"
 }

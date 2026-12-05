@@ -33,6 +33,7 @@ def test_numbers_match_result_files():
     assert row["previous"]
     b1 = "".join(h["square-mh"])
     assert "선별 150개 110/300, 무작위 150개 97/300, 전체 127/300" in b1 and "+4.3%p 구분 불가" in b1
+    assert "선별 150개 287/300, 무작위 150개 234/300, 전체 162/300 (160 epoch" in "".join(h["lift-mh"])
     runs = load("results/lift_mh_0a5014514363053b_confirm_kaggle.json")["runs"]
     lift = "".join(h["lift-mh"])
     assert f"선별 150개 {runs['curated_150|seed1']['success']}/30" in lift and "구분 불가" in lift

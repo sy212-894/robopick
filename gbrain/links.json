@@ -54,6 +54,7 @@
   {"from": "robopick/exp-14-evidence", "to": "robopick/evidence-rule", "type": "uses_method"},
   {"from": "robopick/exp-16-kit-judge", "to": "robopick/evidence-rule", "type": "uses_method"},
   {"from": "robopick/exp-26-evidence", "to": "robopick/square-mh", "type": "tests_dataset"},
+  {"from": "robopick/exp-26-evidence", "to": "robopick/lift-mh", "type": "tests_dataset"},
   {"from": "robopick/exp-26-evidence", "to": "robopick/selection-method", "type": "uses_method"},
   {"from": "robopick/exp-26-evidence", "to": "robopick/evidence-rule", "type": "uses_method"},
   {"from": "robopick/exp-26-evidence", "to": "robopick/exp-06-square", "type": "supersedes"}

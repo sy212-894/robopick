@@ -20,7 +20,7 @@ DOCS = {  # slug -> (문서, 제목, 날짜)
     "exp-23-baseline": ("23_baseline.md", "1단계 기준 잡기 결과", "2026-12-05"),
     "exp-24-intake": ("24_intake.md", "4단계 접수와 사용자 제어 결과", "2026-12-05"),
     "exp-25-formats": ("25_formats.md", "5단계 새 데이터 형식 결과", "2026-12-05"),
-    "exp-26-evidence": ("26_evidence.md", "6단계 근거 반영과 Square 재실험 판정", "2026-12-06"),
+    "exp-26-evidence": ("26_evidence.md", "6단계 근거 반영: Square와 Lift 본 실험 판정", "2026-12-06"),
 }
 NAMES = {"can-mh": "Can MH", "square-mh": "Square MH", "lift-mh": "Lift MH", "transport-mh": "Transport MH",
          "libero-drawer": "LIBERO 서랍 닫기", "lerobot-samples": "LeRobot 표본", "selection-method": "선별 방식",
@@ -31,20 +31,20 @@ def _load(results: Path, name: str) -> dict:
     return json.loads((results / name).read_text(encoding="utf-8"))
 
 
-def square_b1(root: Path = ROOT) -> dict:
-    """B1 Square 재실험의 판정. 숫자는 결과 파일에서 judge_stage2가 계산한다."""
-    docs = [json.loads(f.read_text(encoding="utf-8")) for f in sorted((root / "results" / "stage2" / "b1").glob("results_*.json"))]
-    out = judge_stage2.judge("b1", docs)
+def main_run(exp: str, root: Path = ROOT) -> dict:
+    """본 실험(B1 Square, B2 Lift)의 판정. 숫자는 결과 파일에서 judge_stage2가 계산한다."""
+    docs = [json.loads(f.read_text(encoding="utf-8")) for f in sorted((root / "results" / "stage2" / exp).glob("results_*.json"))]
+    out = judge_stage2.judge(exp, docs)
     assert out["status"] == "판정", out["status"]
     out["date"] = max(r["finished_at"] for d in docs for r in d["runs"].values())[:10]
     return out
 
 
-def _b1_text(j: dict) -> str:
+def _judge_text(j: dict) -> str:
     sets = ", ".join(f"{label} {j['pooled'][k]['success']}/{j['pooled'][k]['rollouts']}"
                      for label, k in (("선별 150개", "curated_150"), ("무작위 150개", "random_150"), ("전체", "train")))
     gain, drop = j["criterion1"], j["criterion2"]
-    return (f"{sets} (600 epoch, 시험 {j['horizon']} step, 시드 3). 선별 - 무작위 {gain['diff'] * 100:+.1f}%p {gain['result']} "
+    return (f"{sets} ({j['epoch']} epoch, 시험 {j['horizon']} step, 시드 3). 선별 - 무작위 {gain['diff'] * 100:+.1f}%p {gain['result']} "
             f"(95% 구간 {gain['ci95'][0] * 100:+.1f} ~ {gain['ci95'][1] * 100:+.1f}), 전체 - 선별 {drop['diff'] * 100:+.1f}%p {drop['result']} "
             f"(95% 구간 {drop['ci95'][0] * 100:+.1f} ~ {drop['ci95'][1] * 100:+.1f})")
 
@@ -100,15 +100,15 @@ def history(root: Path = ROOT) -> dict[str, list[str]]:
     add("robopick", ev["at"][:10], "exp-23-baseline", name,
         f"RAGAS ({ev['questions']}문항, {ev['repeats']}회): 충실도 {m['faithfulness']['mean']:.3f}, 답변 관련성 {m['answer_relevancy']['mean']:.3f}, "
         f"맥락 정밀도 {m['context_precision']['mean']:.3f}, 맥락 재현율 {m['context_recall']['mean']:.3f}. 3단계 2차 수정 뒤이며 충실도는 합격 기준 0.928에 미달")
-    j = square_b1(root)  # 가장 나중 날짜라 마지막에 더한다
-    add("square-mh", j["date"], "exp-26-evidence", "results/evidence.json", f"B1 재실험 판정: {_b1_text(j)}")
+    for page, exp, label in (("square-mh", "b1", "B1 재실험"), ("lift-mh", "b2", "B2 본 실험")):  # 가장 나중 날짜라 마지막에 더한다
+        j = main_run(exp, root)
+        add(page, j["date"], "exp-26-evidence", "results/evidence.json", f"{label} 판정: {_judge_text(j)}")
     return out
 
 
 # 기존 페이지의 '현재 결론'에 덧붙일 줄
 CONCLUSIONS = {
     "can-mh": ["- 2026-12-05 추가: 라벨과 비교한 선별 품질에서 무작위보다 숙련 시범을 더 골랐다 (확인용, 학습 효과 아님) ([1단계 기준 잡기 결과](robopick/exp-23-baseline))"],
-    "lift-mh": ["- 2026-12-05 추가: 빠른 확인 1회(시드 1)를 돌렸고 묶음끼리 구분할 수 없었다. 학습 효과 근거는 여전히 없다. 본 실험(B2)은 진행 중이다 ([4단계 접수와 사용자 제어 결과](robopick/exp-24-intake))"],
 }
 NEW_PAGES = {
     "transport-mh": ("Transport MH (robomimic 두 팔 옮기기 데이터)", "[transport_mh, Transport, 두 팔 데이터]", [
@@ -130,10 +130,19 @@ def square_conclusion(j: dict) -> list[str]:
     """B1 판정이 앞 결론을 바꿨으므로 덧붙이지 않고 다시 쓴다. 앞 결론은 Timeline과 앞 실험 문서에 남는다."""
     return [
         f"- **추천 근거 확인 안 됨.** 기본값 150개를 쓰되 이 개수가 좋다는 근거는 없다 ({j['date']}, [{DOCS['exp-26-evidence'][1]}](robopick/exp-26-evidence))",
-        f"- 새 시험 위치의 재실험(B1): {_b1_text(j)}",
+        f"- 새 시험 위치의 재실험(B1): {_judge_text(j)}",
         "- 앞선 결과(2026-10-12, 시험 400 step, 50회)의 선별 - 무작위 +10.7%p는 재실험에서 확인되지 않았다. 시험 조건이 달라 합산하지 않고 추천에 쓰지 않는다 ([Square로 일반화](robopick/exp-06-square))",
         "- 규칙 점검: 통과. 품질 점수와 숙련도의 순위 상관 -0.710. 학습 효과가 아니다 ([선별 규칙 점검](robopick/exp-20-rule-check))",
         "- 데이터: 270개(train) / 30개(valid), train 평균 269프레임. Can보다 어려운 과제",
+    ]
+
+
+def lift_conclusion(j: dict) -> list[str]:
+    return [
+        f"- **추천 개수 150개.** 단, 학습 중간인 160 epoch 한 시점의 결과다 ({j['date']}, [{DOCS['exp-26-evidence'][1]}](robopick/exp-26-evidence))",
+        f"- 본 실험(B2): {_judge_text(j)}",
+        "- 더 길게 학습했을 때도 선별이 낫다는 근거는 아니다. 200 epoch의 파일럿과 확인 학습(시드 1)에서는 차이가 보이지 않았다 ([4단계 접수와 사용자 제어 결과](robopick/exp-24-intake))",
+        "- 데이터: 270개(train) / 30개(valid). Can, Square보다 쉬운 작업",
     ]
 
 
@@ -160,14 +169,19 @@ def build(base: Path, root: Path = ROOT) -> dict[str, str]:
             assert text.count("\n## 관련") == 1, slug
             before, after = text.split("\n## 관련")
             text = before.rstrip() + "\n" + "\n".join(CONCLUSIONS[slug]) + "\n\n## 관련" + after
-        if slug == "square-mh":
+        rewrite = {"square-mh": (square_conclusion, "b1"), "lift-mh": (lift_conclusion, "b2")}
+        if slug in rewrite:
+            make, exp = rewrite[slug]
             assert text.count("## 현재 결론\n") == 1 and text.count("\n## 관련") == 1
             head, rest = text.split("## 현재 결론\n")
-            text = head + "## 현재 결론\n" + "\n".join(square_conclusion(square_b1(root))) + "\n\n## 관련" + rest.split("\n## 관련")[1]
+            text = head + "## 현재 결론\n" + "\n".join(make(main_run(exp, root))) + "\n\n## 관련" + rest.split("\n## 관련")[1]
         if slug == "robopick":
             old = "- [Square MH](robopick/square-mh): 보조 근거, 추천 150개"
             assert text.count(old) == 1
             text = text.replace(old, "- [Square MH](robopick/square-mh): 추천 근거 확인 안 됨 (2026-12-06 재실험에서 구분 불가)")
+            lift = [l for l in text.split("\n") if l.startswith("- [Lift MH](robopick/lift-mh)")]
+            assert len(lift) == 1, lift
+            text = text.replace(lift[0], "- [Lift MH](robopick/lift-mh): 추천 150개 (2026-12-06 본 실험, 160 epoch 시점)")
             extra = "\n".join(f"- [{NAMES[s]}](robopick/{s}): {kind}" for s, kind in (
                 ("transport-mh", "지원하지 않음, 규칙 점검만"), ("libero-drawer", "진단과 참고 순서까지"), ("lerobot-samples", "진단과 참고 순서까지")))
             assert text.count("\n## 방법") == 1
