@@ -28,7 +28,7 @@ function Detail({ id }: { id: string }) {
   return (
     <main className="mx-auto max-w-[1200px] px-8 pt-12 pb-24">
       <div className="mb-4 text-sm text-sub">
-        <Link to="/datasets">데이터셋</Link> / {id}
+        <Link to="/datasets">데이터셋</Link> / {d?.name ?? id}
       </div>
       {error && <p role="alert" className="text-sm text-danger">진단을 불러오지 못했습니다. 중계 서버와 데이터 폴더를 확인해 주세요.</p>}
       {!d && !error && <p className="text-sm text-sub">진단하는 중</p>}
@@ -39,7 +39,11 @@ function Detail({ id }: { id: string }) {
               <span className="rounded-full border border-field px-3 py-1">{d.format === 'libero' ? 'LIBERO' : 'LeRobot (관절 기준)'}</span>
               <span className="rounded-full border border-[#e8b4ad] px-3 py-1 text-danger">근거 없음</span>
             </div>
-            <h1 className="m-0 mb-2 text-[30px] font-semibold">{d.task || d.id}</h1>
+            <h1 className="m-0 mb-2 text-[30px] font-semibold">{d.name}</h1>
+            <p className="m-0 mb-2 text-[13px] break-all text-sub">
+              파일 이름 <span className="font-mono">{d.id}</span>
+              {d.task ? ` · 파일에 적힌 작업 설명 "${d.task}"` : ''}
+            </p>
             <p className="m-0 text-[15px] text-body">
               시범 {d.n_demos}개{d.robot ? ` · 로봇 ${d.robot}` : ''} · 진단만 합니다. {d.not_provided.join(', ')}은 만들지 않습니다.
             </p>

@@ -136,12 +136,13 @@ export async function postPreview(body: { conversation_id: string; run_id: strin
 export type Intake = { supported: boolean; problems: { code: string; reason: string; alternative: string }[]; warnings: string[] }
 export const getSupport = () => getJSON<Support>('/api/support')
 // 진단만 하는 새 형식 (LIBERO, LeRobot)
-export type FormatSource = { id: string; format: 'libero' | 'lerobot'; task: string; n_demos: number | null; error: string | null }
+export type FormatSource = { id: string; format: 'libero' | 'lerobot'; name: string; task: string; n_demos: number | null; error: string | null }
 type Spread = { min: number; median: number; max: number }
 type Features = { length: number; idle_ratio: number; path_length: number; gripper_switches: number }
 export type FormatReport = {
   id: string
   format: 'libero' | 'lerobot'
+  name: string
   task: string
   robot?: string
   n_demos: number

@@ -27,6 +27,14 @@ def test_listing_keeps_unreadable_data_with_reason(raw):
     assert "v3" in rows["lerobot_broken"]["error"]
 
 
+def test_korean_name_falls_back_to_the_files_own_words(raw, monkeypatch):
+    plain = formats.detail(raw, "cup_demo")
+    assert plain["name"] == (plain["task"] or "cup_demo")
+    monkeypatch.setitem(formats.NAMES, "cup_demo", "컵 놓기")
+    assert formats.detail(raw, "cup_demo")["name"] == "컵 놓기"
+    assert {r["id"]: r["name"] for r in formats.listing(raw)}["cup_demo"] == "컵 놓기"
+
+
 def test_web_api(raw, monkeypatch):
     monkeypatch.setattr(web, "settings", dataclasses.replace(web.settings, raw_root=raw))
     c = TestClient(web.app)

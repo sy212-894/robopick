@@ -12,6 +12,16 @@ from curation_tools import lerobot, libero
 
 ID_RE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z_.-]{0,150}$")
 
+# 화면에 보일 한국어 이름. 파일의 영어 작업 설명을 옮긴 것이고, 여기 없는 데이터는 영어 설명을 그대로 보인다
+NAMES = {
+    "lerobot_so101": "분홍 레고 블록을 투명 상자에 담기",
+    "lerobot_so101_sim_blue_cube": "파란 큐브를 초록 상자에 담기 (시뮬레이션)",
+    "lerobot_svla_so100_pickplace": "큐브를 집어 상자에 담기",
+    "lerobot_svla_so100_sorting": "빨간 큐브는 오른쪽, 파란 큐브는 왼쪽 상자에 담기",
+    "lerobot_svla_so100_stacking": "빨간 큐브를 파란 큐브 위에 쌓기",
+    "KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet_demo": "서랍장의 맨 위 서랍 닫기",
+}
+
 
 def sources(raw: Path) -> dict[str, tuple[str, Path]]:
     """id -> (형식, 경로)."""
@@ -43,7 +53,8 @@ def detail(raw: Path, source_id: str) -> dict | None:
         return None
     kind, path = found
     try:
-        return {"id": source_id, **_diagnose(kind, path, _stamp(kind, path))}
+        report = _diagnose(kind, path, _stamp(kind, path))
+        return {"id": source_id, "name": NAMES.get(source_id) or report["task"] or source_id, **report}
     except (OSError, KeyError, RuntimeError, TypeError) as e:
         raise ValueError(f"읽을 수 없는 데이터입니다: {e}") from e
 
@@ -54,7 +65,7 @@ def listing(raw: Path) -> list[dict]:
     for source_id, (kind, _) in sources(raw).items():
         try:
             r = detail(raw, source_id)
-            out.append({"id": source_id, "format": kind, "task": r["task"], "n_demos": r["n_demos"], "error": None})
+            out.append({"id": source_id, "format": kind, "name": r["name"], "task": r["task"], "n_demos": r["n_demos"], "error": None})
         except ValueError as e:
-            out.append({"id": source_id, "format": kind, "task": "", "n_demos": None, "error": str(e)})
+            out.append({"id": source_id, "format": kind, "name": NAMES.get(source_id, source_id), "task": "", "n_demos": None, "error": str(e)})
     return out

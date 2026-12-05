@@ -81,10 +81,9 @@ function DiagnosisOnly() {
         {data?.sources.map((s) => {
           const body = (
             <>
-              <div className="mb-3 font-mono text-[13px] break-all text-sub">{s.id}</div>
-              <div className="mb-3 text-[17px] font-semibold">{s.error ? '읽지 못했습니다' : s.task || s.id}</div>
+              <div className="mb-3 text-[17px] font-semibold">{s.name}</div>
               <div className="border-t border-line-soft pt-3 text-sm text-body">
-                {s.format === 'libero' ? 'LIBERO' : 'LeRobot'} · {s.error ?? `시범 ${s.n_demos}개`}
+                {s.format === 'libero' ? 'LIBERO' : 'LeRobot'} · {s.error ? `읽지 못했습니다: ${s.error}` : `시범 ${s.n_demos}개`}
               </div>
             </>
           )
