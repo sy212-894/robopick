@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Markdown from '../components/Markdown'
 import ToolCards from '../components/ToolCards'
+import SupportRange from '../components/SupportRange'
 import { getDoc, postPreview, postStop, type Intake } from '../lib/api'
 import { toolInput, toolResult, type Call } from '../lib/tools'
 import ResultUpload from '../components/ResultUpload'
@@ -370,6 +371,8 @@ export default function Demo() {
           </p>
         </div>
 
+        {phase === 'idle' && <SupportRange />}
+
         <div className="flex flex-wrap items-start gap-6">
           <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-4">
             <section className={`${card} p-5`}>
@@ -423,6 +426,9 @@ export default function Demo() {
                 </button>
               </section>
             )}
+
+            {/* 사람이 할 일은 진행 과정·도구 카드보다 위에 둔다. 아래에 두면 화면 몇 개를 내려야 보였다 */}
+            {form && phase === 'pending' && <Confirm diag={diag} form={form} sid={convId} onDecide={decide} />}
 
             {phase !== 'idle' && (
               <section className={`${card} p-5`}>
@@ -520,10 +526,6 @@ export default function Demo() {
               </section>
             )}
 
-            {form && (phase === 'pending' || phase === 'resuming') && (
-              <Confirm diag={diag} form={form} sid={convId} busy={phase === 'resuming'} action={action} onDecide={decide} />
-            )}
-
             {phase === 'rejected' && (
               <section className={`${card} p-6`}>
                 <h2 className="m-0 text-lg font-semibold">고르지 않음</h2>
@@ -597,15 +599,19 @@ export default function Demo() {
 const SIGNALS = ['길이', '정지 비율', '이동 거리', '그리퍼 개폐']
 const isCustom = (weights: string) => new Set(weights.split(',')).size > 1
 
-function Confirm({ diag, form, sid, busy, action, onDecide }: {
+function Confirm({ diag, form, sid, onDecide }: {
   diag: Diag | null
   form: Form
   sid: string
-  busy: boolean
-  action: 'select' | 'cancel' | null
   onDecide: (a: 'select' | 'cancel', budget: string, weights: string) => void
 }) {
   const [value, setValue] = useState(diag?.default_budget ?? '')
+  const box = useRef<HTMLElement>(null)
+  // 카드가 아래 진행 과정 위에 끼어들면 브라우저가 보던 곳을 유지하려고 아래로 밀어 버려서, 그려진 뒤에 카드 처음으로 옮긴다
+  useEffect(() => {
+    const t = setTimeout(() => box.current?.scrollIntoView({ block: 'start' }), 150)
+    return () => clearTimeout(t)
+  }, [])
   const [err, setErr] = useState<string | null>(null)
   useEffect(() => setValue(diag?.default_budget ?? ''), [diag?.default_budget])
   // 진단이 없으면(이벤트를 놓친 경우) Dify 양식 본문을 그대로 보여 준다. 입력칸 자리 표시는 지운다
@@ -652,7 +658,7 @@ function Confirm({ diag, form, sid, busy, action, onDecide }: {
     onDecide('select', String(n), isAll ? '1,1,1,1' : weights)
   }
   return (
-    <section aria-label="고를 개수 확인" className="overflow-hidden rounded-[10px] border border-[#9fb8ec] bg-white px-6 pb-6">
+    <section ref={box} aria-label="고를 개수 확인" className="overflow-hidden rounded-[10px] border border-[#9fb8ec] bg-white px-6 pb-6">
       <div className="-mx-6 mb-5 flex items-center gap-2.5 bg-accent px-6 py-3 text-[13px] text-white">
         <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#fff" strokeWidth="2">
           <path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z" />
@@ -666,8 +672,12 @@ function Confirm({ diag, form, sid, busy, action, onDecide }: {
       <div className="mt-3">
         <Markdown text={shownBody} />
       </div>
+      <p className="mt-4 mb-0 rounded-md bg-line-soft px-3.5 py-2.5 text-[13px] leading-normal text-ink">
+        <b>무엇을 보고 고르나:</b> 짧게 끝낸 시범, 덜 멈춘 시범, 덜 돌아간 시범, 그리퍼를 덜 여닫은 시범에 높은 점수를 주고, 물체 처음 위치의 칸마다 나눠 고릅니다.
+        아래의 '실험함'과 '근거 없음'은 이렇게 고른 데이터로 <b>학습했을 때의 성공률을 실험으로 확인했는지</b>를 말합니다.
+      </p>
       {plans.length > 0 && (
-        <fieldset className="m-0 mt-5 border-0 p-0" disabled={busy}>
+        <fieldset className="m-0 mt-5 border-0 p-0">
           <legend className="mb-2 p-0 text-[15px] font-semibold">몇 개를 고를지</legend>
           <div className="grid gap-3 sm:grid-cols-3">
             {plans.map((p) => {
@@ -681,7 +691,7 @@ function Confirm({ diag, form, sid, busy, action, onDecide }: {
                     setValue(String(p.budget))
                     setErr(null)
                   }}
-                  className={`flex cursor-pointer flex-col gap-1.5 rounded-md border p-3 text-left disabled:cursor-wait ${on ? 'border-accent bg-accent-soft' : 'border-field bg-white'}`}
+                  className={`flex cursor-pointer flex-col gap-1.5 rounded-md border p-3 text-left ${on ? 'border-accent bg-accent-soft' : 'border-field bg-white'}`}
                 >
                   <span className="text-[15px] font-semibold text-ink">{custom ? p.label.replace(' (추천)', '') : p.label}</span>
                   <span className="text-[13px] leading-normal text-[#475060]">{custom && !p.all ? '근거 없음 (가중치 변경)' : p.evidence}</span>
@@ -704,7 +714,6 @@ function Confirm({ diag, form, sid, busy, action, onDecide }: {
                 {name}
                 <select
                   value={w[i]}
-                  disabled={busy}
                   onChange={(e) => {
                     setW(w.map((x, j) => (j === i ? Number(e.target.value) : x)))
                     setErr(null)
@@ -746,29 +755,26 @@ function Confirm({ diag, form, sid, busy, action, onDecide }: {
             inputMode="numeric"
             min={10}
             value={value}
-            disabled={busy}
             onChange={(e) => {
               setValue(e.target.value)
               setErr(null)
             }}
             aria-invalid={!!err}
-            className="h-11 w-32 rounded-md border border-field bg-white px-3 text-[15px] text-ink tabular-nums disabled:bg-paper"
+            className="h-11 w-32 rounded-md border border-field bg-white px-3 text-[15px] text-ink tabular-nums"
           />
         </label>
         <button
           type="submit"
-          disabled={busy}
-          className="h-11 cursor-pointer rounded-md bg-accent px-[22px] text-[15px] font-semibold text-white disabled:cursor-wait disabled:opacity-60"
+          className="h-11 cursor-pointer rounded-md bg-accent px-[22px] text-[15px] font-semibold text-white"
         >
-          {busy && action === 'select' ? '처리 중' : isAll ? '선별 없이 전체로 진행' : '이 개수로 고르기'}
+          {isAll ? '선별 없이 전체로 진행' : '이 개수로 고르기'}
         </button>
         <button
           type="button"
-          disabled={busy}
           onClick={() => onDecide('cancel', value, weights)}
-          className="h-11 cursor-pointer rounded-md border border-field bg-white px-[18px] text-[15px] text-ink disabled:cursor-wait disabled:opacity-60"
+          className="h-11 cursor-pointer rounded-md border border-field bg-white px-[18px] text-[15px] text-ink"
         >
-          {busy && action === 'cancel' ? '처리 중' : '취소'}
+          취소
         </button>
       </form>
       {err && <p role="alert" className="mt-2 mb-0 text-[13px] text-danger">{err}</p>}
@@ -939,6 +945,12 @@ function DataUpload({ disabled, onUploaded }: { disabled: boolean; onUploaded: (
       const report = j.support as Intake
       setIntake(report)
       const head = `올림: ${j.file_name} (${j.size_mb}MB, 시범 ${j.n_demos}개).`
+      if (report.problems.some((p) => p.code === 'LIBERO')) {
+        // 선별은 막히지만 요청을 보내면 대화에 진단이 나온다
+        setMsg({ ok: true, text: `${head} LIBERO 파일이라 진단만 합니다. 요청을 보내면 진단을 보여 드립니다` })
+        onUploaded(j.file_name)
+        return
+      }
       if (!report.supported) {
         setMsg({ ok: false, text: `${head} 접수 점검에서 막혀 선별할 수 없습니다` })
         return
@@ -958,7 +970,7 @@ function DataUpload({ disabled, onUploaded }: { disabled: boolean; onUploaded: (
         <input type="file" accept=".hdf5" className="sr-only" disabled={disabled || busy} onChange={(e) => onFile(e.target.files?.[0])} />
       </label>
       {msg && <span role="status" className={`text-[13px] ${msg.ok ? 'text-ok-ink' : 'text-danger'}`}>{msg.text}</span>}
-      {intake && !intake.supported && (
+      {intake && !intake.supported && !intake.problems.some((p) => p.code === 'LIBERO') && (
         <ul aria-label="접수 점검 결과" className="m-0 flex w-full list-none flex-col gap-2 rounded-md border border-[#e8b4ad] bg-white p-3.5 text-[13px]">
           {intake.problems.map((p) => (
             <li key={p.reason}>

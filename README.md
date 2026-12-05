@@ -36,7 +36,8 @@ robomimic Can (여러 사람이 모은 시범 300개, 학습 후보 270개) 기�
 |---|---|
 | 됨 | Can MH, Square MH, Panda 로봇의 robomimic .hdf5 (low_dim, 행동 7차원, 2GB 이하) |
 | 일부 됨 | Lift MH와 그 밖의 Panda 데이터: 진단·선별·키트까지, 추천 개수의 근거는 없음 |
-| 안 됨 | 다른 로봇, 두 팔·Transport·Tool Hang, 이미지만 있는 파일, LeRobot·LIBERO·rosbag·csv·zip |
+| 진단만 | LIBERO .hdf5 (올리기, 데이터셋 화면), LeRobot v3 폴더 (데이터셋 화면). 추천 개수와 학습 키트 없음, 근거 없음 |
+| 안 됨 | 다른 로봇, 두 팔·Transport·Tool Hang, 이미지만 있는 파일, LeRobot 올리기·rosbag·csv·zip |
 
 ## 처리 흐름
 
@@ -105,7 +106,7 @@ robomimic Can (여러 사람이 모은 시범 300개, 학습 후보 270개) 기�
 
 ## 실행
 
-필요한 것: Windows 11, Docker Desktop(Dify), conda 환경 `curation` (Python 3.10, h5py, numpy, `mcp[cli]<2`), Node.js(화면 빌드), OpenRouter API 키(Dify에 설정).
+필요한 것: Windows 11, Docker Desktop(Dify), conda 환경 `curation` (Python 3.10, h5py, numpy, pyarrow, `mcp[cli]<2`), Node.js(화면 빌드), OpenRouter API 키(Dify에 설정).
 
 한 번에 켜기 (PowerShell, 이 폴더에서). Dify → MCP 도구 서버 → 화면 빌드 → 중계 서버 순서로 켜고 브라우저를 엽니다.
 

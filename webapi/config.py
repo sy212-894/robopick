@@ -38,6 +38,7 @@ class Settings:
     web_dist: Path
     kb_dir: Path
     upload_root: Path = Path("C:/curation-data/uploads")  # 사용자가 올린 파일 (결과 파일은 results/ 아래)
+    raw_root: Path = Path("C:/curation-data/raw")  # 받아 둔 데이터 (새 형식의 진단 목록)
 
 
 def load() -> Settings:
@@ -55,4 +56,5 @@ def load() -> Settings:
         # 지식베이스(demo-curation-kb)에 올린 원본 문서. 3주차 과제 폴더에 있다
         kb_dir=Path(env.get("KB_DIR", str(REPO.parent / "3주차" / "dify_rag" / "knowledge"))),
         upload_root=Path(env.get("UPLOAD_ROOT", "C:/curation-data/uploads")),
+        raw_root=Path(env.get("RAW_ROOT", "C:/curation-data/raw")),
     )
