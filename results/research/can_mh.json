@@ -177,7 +177,7 @@
     }
    }
   ],
-  "table_built_at": "2026-10-17T13:17:18"
+  "table_built_at": "2026-12-06T02:09:40"
  },
  "sources": {
   "status": "직접 읽음",
@@ -277,7 +277,7 @@
     "file": "results/rule_check_b6.json"
    }
   ],
-  "read_at": "2026-12-06T01:58:18"
+  "read_at": "2026-12-06T02:17:25"
  },
  "gaps": [],
  "rule": "수치는 근거표와 판정 코드의 것이고, gbrain은 출처만 알려 준다"

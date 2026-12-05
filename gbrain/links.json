@@ -2,7 +2,7 @@
  "rules": {
   "tests_dataset": "실험 -> 데이터셋. 그 문서에서 그 데이터로 진단·점검·선별을 계산했거나 학습했다. 이름만 나오거나, 결정만 적었거나, 파일 구조만 본 경우는 넣지 않는다",
   "uses_method": "실험 -> 방법. selection-method는 그 방식으로 고르거나 점수를 매긴 결과가 있는 문서, evidence-rule은 학습 결과를 그 규칙으로 판정하거나 근거표에 쓴 문서",
-  "supersedes": "이번에는 넣지 않는다. 앞 실험의 주 판정을 바꾼 문서가 없다 (시드 4·5는 추가 분석)"
+  "supersedes": "나중 실험 -> 앞 실험. 같은 질문의 판정을 바꾼 경우만. 2026-12-06 Square 재실험이 exp-06-square의 주 판정을 바꿨다 (시드 4·5는 추가 분석이라 넣지 않음)"
  },
  "links": [
   {"from": "robopick/exp-01-analyze-data", "to": "robopick/can-mh", "type": "tests_dataset"},
@@ -52,6 +52,10 @@
   {"from": "robopick/exp-11-seeds45", "to": "robopick/evidence-rule", "type": "uses_method"},
   {"from": "robopick/exp-12-budget60", "to": "robopick/evidence-rule", "type": "uses_method"},
   {"from": "robopick/exp-14-evidence", "to": "robopick/evidence-rule", "type": "uses_method"},
-  {"from": "robopick/exp-16-kit-judge", "to": "robopick/evidence-rule", "type": "uses_method"}
+  {"from": "robopick/exp-16-kit-judge", "to": "robopick/evidence-rule", "type": "uses_method"},
+  {"from": "robopick/exp-26-evidence", "to": "robopick/square-mh", "type": "tests_dataset"},
+  {"from": "robopick/exp-26-evidence", "to": "robopick/selection-method", "type": "uses_method"},
+  {"from": "robopick/exp-26-evidence", "to": "robopick/evidence-rule", "type": "uses_method"},
+  {"from": "robopick/exp-26-evidence", "to": "robopick/exp-06-square", "type": "supersedes"}
  ]
 }
