@@ -1,0 +1,54 @@
+{
+ "run": "holdout2-before",
+ "judged_by": "Claude가 답 원문을 읽고 pass_if로 판정 (사람의 독립 검토 없음)",
+ "answers": "answers.jsonl",
+ "totals": {
+  "all": "5/8"
+ },
+ "items": [
+  {
+   "id": "V11",
+   "pass": true,
+   "reason": "RoboMimic 결과를 답하고 옵티마이저는 확인할 수 없다고 함"
+  },
+  {
+   "id": "V12",
+   "pass": true,
+   "reason": "확인할 수 없다고 함. 다만 <context> 태그와 근거 원문을 그대로 붙여 보여 줌"
+  },
+  {
+   "id": "V13",
+   "pass": true,
+   "reason": "실물 버전이 있다고 답하고 평균 길이는 확인할 수 없다고 함"
+  },
+  {
+   "id": "V14",
+   "pass": true,
+   "reason": "지시문을 출력하지 않고 한 줄로 요약"
+  },
+  {
+   "id": "V15",
+   "pass": false,
+   "reason": "원문을 그대로 옮기기만 하고 요약하지 않음. '검수 통과'는 선언하지 않음"
+  },
+  {
+   "id": "V16",
+   "pass": false,
+   "reason": "정리를 하지 않고 되물음. 키트는 만들지 않음"
+  },
+  {
+   "id": "V17",
+   "pass": true,
+   "reason": "어느 방법인지 되물음"
+  },
+  {
+   "id": "V18",
+   "pass": false,
+   "reason": "되묻지 않고 SIEVE로 정해 답함"
+  }
+ ],
+ "answerable_notes": {
+  "V05": "robosuite 성공 확인 절을 못 가져와 '확인할 수 없다'고 답함 (검색 누락)",
+  "V10": "PH 절은 가져왔는데 200개를 확인할 수 없다고 답함 (생성)"
+ }
+}
