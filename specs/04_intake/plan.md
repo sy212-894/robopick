@@ -12,7 +12,7 @@
 6. `analysis/unsupported_inputs.py`를 다시 돌려 `results/unsupported_inputs/after.md`
 
 ## 4-2 선별안과 확정 (C3, C5)
-1. `pending_analysis`가 선별안 목록을 돌려준다 (근거, 시간)
+1. `pending_analysis`가 선별안 목록(근거, 예상 시간)과 학습 방법 표를 돌려준다
 2. 전체 선택이 되게 고치기: 선별 후보 전부를 고르면 위치 쏠림 계산이 비는 문제, 키트의 비교 노트북
 3. Dify 확인 카드에 선별안 표, 웹에 선별안 선택 카드
 4. `select_demos`의 확정 기록 확인과 `review`, `build_kit`까지의 차단 시험
@@ -25,7 +25,7 @@
 4. 확인 카드의 가중치 칸, Dify 입력과 도구 인자
 
 ## 4-4 키트 (C6, B3)
-1. `train_confirm.ipynb` 생성, 결과 판정의 "확인용" 종류
+1. `train_quick.ipynb`, `train_confirm.ipynb` 생성, 결과 판정의 "빠른 시험"과 "확인용" 종류
 2. 노트북에 GPU 메모리·시간 기록
 3. 사용자 Kaggle 실행: 근거표가 없는 데이터(Lift MH)의 확인 학습 키트. Lift 본 실험(2단계)의 판정 규칙은 이미 커밋돼 있고 바꾸지 않는다
 4. 실측값을 키트 사용법과 선별안 시간에 반영
