@@ -122,6 +122,14 @@ export async function postJSON<T>(path: string, body: unknown): Promise<T> {
 export const getHealth = () => getJSON<Health>('/api/health')
 // 지원 범위 (접수 점검과 같은 파일)와 올린 파일의 점검 결과
 export type Support = { format: string; groups: { key: 'yes' | 'partial' | 'no' | 'unknown'; title: string; rows: { item: string; detail: string }[] }[] }
+export type Preview = { budget: number; custom: boolean; changed: number; weights: number[] }
+export async function postPreview(body: { conversation_id: string; run_id: string; budget: number; weights: string }): Promise<Preview> {
+  const r = await fetch('/api/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const j = await r.json()
+  if (!r.ok) throw new Error(j?.detail ?? `미리 보기 실패 ${r.status}`)
+  return j as Preview
+}
+
 export type Intake = { supported: boolean; problems: { code: string; reason: string; alternative: string }[]; warnings: string[] }
 export const getSupport = () => getJSON<Support>('/api/support')
 export const getOverview = () => getJSON<Overview>('/api/overview')

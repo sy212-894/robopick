@@ -42,6 +42,8 @@ function describe(e: RunEvent): string | null {
       return `접수 점검 ${e.detail ?? ''}`
     case 'plans_shown':
       return `선별안 보여 줌 · ${e.detail ?? ''}`
+    case 'preview':
+      return `가중치 미리 보기 · ${e.detail ?? ''}`
     case 'gate_refused':
       return `확정 없이 선별 막음 · ${e.detail ?? ''}`
     case 'agent_log':

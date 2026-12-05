@@ -74,6 +74,9 @@ def _selection_text(e: dict) -> str | None:
     """선별안을 보여 준 기록과 확정 없이 막은 기록의 설명."""
     if e.get("event") == "plans_shown":
         return f"{', '.join(f'{b}개' for b in e.get('budgets') or [])} · 기본 {e.get('default')}개"
+    if e.get("event") == "preview":
+        w = ",".join(str(x) for x in e.get("weights") or [])
+        return f"{e.get('budget')}개 · 가중치 {w} · 기본과 {e.get('changed')}개 다름"
     if e.get("event") == "gate_refused":
         return f"{e.get('budget')}개 · {e.get('reason')}"
     return None

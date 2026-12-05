@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Markdown from '../components/Markdown'
-import { getDoc, postResult, type Intake, type Judgement } from '../lib/api'
+import { getDoc, postPreview, postResult, type Intake, type Judgement } from '../lib/api'
 import { pct, pp, signed } from '../lib/fmt'
 import { streamSSE, type DifyEvent } from '../lib/sse'
 
@@ -104,6 +104,7 @@ export default function Demo() {
   const [diag, setDiag] = useState<Diag | null>(null)
   const [action, setAction] = useState<'select' | 'cancel' | null>(null)
   const [chosen, setChosen] = useState('')
+  const [reweighted, setReweighted] = useState(false)
   const [convId, setConvId] = useState('')
   const [answer, setAnswer] = useState('')
   const [cost, setCost] = useState<number | null>(null)
@@ -257,17 +258,18 @@ export default function Demo() {
     }
   }
 
-  async function decide(act: 'select' | 'cancel', budget: string) {
+  async function decide(act: 'select' | 'cancel', budget: string, weights: string) {
     if (!form) return
     setAction(act)
     setChosen(budget)
+    setReweighted(isCustom(weights))
     setPhase('resuming')
     startSeg()
     const ac = new AbortController()
     abort.current = ac
     try {
       // 카드의 입력칸 값(고를 개수)을 Dify 양식 입력으로 넘긴다
-      await streamSSE('/api/approve', { form_token: form.token, action: act, workflow_run_id: form.runId, conversation_id: convId, inputs: { budget } }, onEvent, ac.signal)
+      await streamSSE('/api/approve', { form_token: form.token, action: act, workflow_run_id: form.runId, conversation_id: convId, inputs: { budget, weights } }, onEvent, ac.signal)
       setPhase(act === 'select' ? 'done' : 'rejected')
     } catch (err) {
       if (ac.signal.aborted) return
@@ -371,7 +373,7 @@ export default function Demo() {
                   {nodes.map((n) => {
                     const human = n.type === 'human-input'
                     const waiting = human && !n.done
-                    const name = human ? (waiting ? '개수 확인 대기' : action === 'cancel' ? '개수 확인 취소' : `개수 확정 ${chosen}개`) : STEP[n.id] ?? n.title
+                    const name = human ? (waiting ? '개수 확인 대기' : action === 'cancel' ? '개수 확인 취소' : `개수 확정 ${chosen}개${reweighted ? ' · 가중치 변경' : ''}`) : STEP[n.id] ?? n.title
                     const dot = waiting || !n.done ? DOT.wait : human && action === 'cancel' ? DOT.stop : DOT.ok
                     const tool = TOOL_OF[n.type] ?? (n.type === 'agent' ? `${model ?? 'LLM'} · 도구 ${agentCalls.length}회` : toolName(n.title, n.id))
                     return (
@@ -409,12 +411,13 @@ export default function Demo() {
             {agentText && phase !== 'done' && phase !== 'rejected' && (
               <section className={`${card} p-6`}>
                 <h2 className="m-0 mb-2 text-[15px] font-semibold">에이전트 답변</h2>
+                {form && <p className="mt-0 mb-3 text-[13px] text-sub">개수를 확정하기 전의 답변입니다. 여기의 추천 개수와 근거는 기본 가중치 기준입니다.</p>}
                 <Markdown text={agentText} />
               </section>
             )}
 
             {form && (phase === 'pending' || phase === 'resuming') && (
-              <Confirm diag={diag} form={form} busy={phase === 'resuming'} action={action} onDecide={decide} />
+              <Confirm diag={diag} form={form} sid={convId} busy={phase === 'resuming'} action={action} onDecide={decide} />
             )}
 
             {phase === 'rejected' && (
@@ -432,7 +435,7 @@ export default function Demo() {
               </section>
             )}
 
-            {phase === 'done' && <Report answer={answer} chosen={action === 'select' ? chosen : null} sid={convId} onReset={reset} />}
+            {phase === 'done' && <Report answer={answer} chosen={action === 'select' ? chosen : null} reweighted={reweighted} sid={convId} onReset={reset} />}
           </div>
 
           <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
@@ -486,12 +489,17 @@ export default function Demo() {
 
 // ---------- 개수 확인 카드 (사람 확인): 진단·추천·근거를 보고 고를 개수를 확정한다 ----------
 
-function Confirm({ diag, form, busy, action, onDecide }: {
+// 품질 신호 가중치. 순서와 범위(0~3)는 도구 서버(curation_tools/select_demos.py)와 같다
+const SIGNALS = ['길이', '정지 비율', '이동 거리', '그리퍼 개폐']
+const isCustom = (weights: string) => new Set(weights.split(',')).size > 1
+
+function Confirm({ diag, form, sid, busy, action, onDecide }: {
   diag: Diag | null
   form: Form
+  sid: string
   busy: boolean
   action: 'select' | 'cancel' | null
-  onDecide: (a: 'select' | 'cancel', budget: string) => void
+  onDecide: (a: 'select' | 'cancel', budget: string, weights: string) => void
 }) {
   const [value, setValue] = useState(diag?.default_budget ?? '')
   const [err, setErr] = useState<string | null>(null)
@@ -501,14 +509,43 @@ function Confirm({ diag, form, busy, action, onDecide }: {
   const plans = parsePlans(diag?.plans)
   const all = plans.find((p) => p.all)
   const isAll = !!all && Number(value) === all.budget
+  const [w, setW] = useState([1, 1, 1, 1])
+  const weights = w.join(',')
+  const zero = w.every((x) => x === 0)
+  const custom = !zero && !isAll && isCustom(weights)
+  const [seen, setSeen] = useState<{ key: string; text: string } | null>(null)
+  const key = `${value}|${weights}`
+  const runId = diag?.run_id
+  useEffect(() => {
+    const n = Number(value)
+    if (!custom || !runId || !Number.isInteger(n) || n < 10) return
+    const t = setTimeout(() => {
+      postPreview({ conversation_id: sid, run_id: runId, budget: n, weights })
+        .then((p) => setSeen({ key, text: `기본 가중치로 고를 때와 비교해 ${p.changed}개가 바뀝니다` }))
+        .catch((e) => setSeen({ key, text: (e as Error).message }))
+    }, 500)
+    return () => clearTimeout(t)
+  }, [custom, runId, sid, value, weights, key])
+  // 가중치를 바꾸면 추천 개수와 실험 근거(기본 가중치의 것)는 이번 선별에 해당하지 않는다
+  const shownBody = custom
+    ? body
+        .split('\n')
+        .filter((l) => !l.includes('추천 개수') && !l.includes('학습 실험으로'))
+        .join('\n')
+    : body
   const submit = () => {
     const n = Number(value)
     if (!Number.isInteger(n) || n < 10 || (all && n > all.budget)) {
       setErr(all ? `10부터 ${all.budget} 사이의 정수를 넣어 주세요` : '10 이상의 정수를 넣어 주세요')
       return
     }
+    if (zero && !isAll) {
+      setErr('가중치를 모두 0으로 둘 수 없습니다')
+      return
+    }
     setErr(null)
-    onDecide('select', String(n))
+    // 전체를 쓰면 가중치는 결과에 영향이 없으므로 기본값으로 보낸다 (진행 표시와 기록에 '가중치 변경'이 남지 않게)
+    onDecide('select', String(n), isAll ? '1,1,1,1' : weights)
   }
   return (
     <section aria-label="고를 개수 확인" className="overflow-hidden rounded-[10px] border border-[#9fb8ec] bg-white px-6 pb-6">
@@ -523,7 +560,7 @@ function Confirm({ diag, form, busy, action, onDecide }: {
         <span className="rounded-xl bg-accent-soft px-2.5 py-1 text-xs text-accent-ink">사용자 확인 필요</span>
       </div>
       <div className="mt-3">
-        <Markdown text={body} />
+        <Markdown text={shownBody} />
       </div>
       {plans.length > 0 && (
         <fieldset className="m-0 mt-5 border-0 p-0" disabled={busy}>
@@ -542,14 +579,49 @@ function Confirm({ diag, form, busy, action, onDecide }: {
                   }}
                   className={`flex cursor-pointer flex-col gap-1.5 rounded-md border p-3 text-left disabled:cursor-wait ${on ? 'border-accent bg-accent-soft' : 'border-field bg-white'}`}
                 >
-                  <span className="text-[15px] font-semibold text-ink">{p.label}</span>
-                  <span className="text-[13px] leading-normal text-[#475060]">{p.evidence}</span>
+                  <span className="text-[15px] font-semibold text-ink">{custom ? p.label.replace(' (추천)', '') : p.label}</span>
+                  <span className="text-[13px] leading-normal text-[#475060]">{custom && !p.all ? '근거 없음 (가중치 변경)' : p.evidence}</span>
                   <span className="mt-auto text-xs text-sub">정식 학습 1묶음 예상 약 {p.minutes}분</span>
                 </button>
               )
             })}
           </div>
         </fieldset>
+      )}
+      {runId && (
+        <details className="mt-4 rounded-md border border-line px-3.5 py-3">
+          <summary className="cursor-pointer text-[15px] font-semibold">품질 신호 가중치 {custom ? '(바꿈 · 근거 없음)' : '(기본)'}</summary>
+          <p className="mt-2 mb-3 text-[13px] text-sub">
+            0은 그 신호를 쓰지 않고, 숫자가 클수록 크게 봅니다. 네 값의 비율이 같으면 기본과 같습니다.{isAll ? ' 전체를 쓰면 가중치는 결과에 영향이 없습니다.' : ''}
+          </p>
+          <div className="flex flex-wrap gap-4">
+            {SIGNALS.map((name, i) => (
+              <label key={name} className="flex flex-col gap-1.5 text-[13px] text-[#475060]">
+                {name}
+                <select
+                  value={w[i]}
+                  disabled={busy}
+                  onChange={(e) => {
+                    setW(w.map((x, j) => (j === i ? Number(e.target.value) : x)))
+                    setErr(null)
+                  }}
+                  className="h-10 w-24 rounded-md border border-field bg-white px-2 text-[15px] text-ink"
+                >
+                  {[0, 1, 2, 3].map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+        </details>
+      )}
+      {custom && (
+        <p role="status" className="mt-3 mb-0 rounded-md bg-line-soft px-3.5 py-2.5 text-[13px] text-ink">
+          {seen?.key === key ? seen.text : '바뀌는 시범 수 계산 중'} · <b>근거 없음</b>: 추천 개수와 실험 결과는 기본 가중치의 것이라 이번 선별에는 해당하지 않습니다.
+        </p>
       )}
       {diag?.methods_md && (
         <div className="mt-4">
@@ -589,7 +661,7 @@ function Confirm({ diag, form, busy, action, onDecide }: {
         <button
           type="button"
           disabled={busy}
-          onClick={() => onDecide('cancel', value)}
+          onClick={() => onDecide('cancel', value, weights)}
           className="h-11 cursor-pointer rounded-md border border-field bg-white px-[18px] text-[15px] text-ink disabled:cursor-wait disabled:opacity-60"
         >
           {busy && action === 'cancel' ? '처리 중' : '취소'}
@@ -605,26 +677,26 @@ function Confirm({ diag, form, busy, action, onDecide }: {
 
 // ---------- 보고: 최종 답변(학습 키트·근거·수집 계획) + 학습 결과 올리기 → 판정 ----------
 
-function Report({ answer, chosen, sid, onReset }: { answer: string; chosen: string | null; sid: string; onReset: () => void }) {
+function Report({ answer, chosen, reweighted, sid, onReset }: { answer: string; chosen: string | null; reweighted: boolean; sid: string; onReset: () => void }) {
   return (
     <>
       <section className={`${card} p-6`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="m-0 text-lg font-semibold">보고</h2>
-          {chosen && <span className="rounded-xl bg-ok-soft px-2.5 py-1 text-xs text-ok-ink">개수 확정 · {chosen}개</span>}
+          {chosen && <span className="rounded-xl bg-ok-soft px-2.5 py-1 text-xs text-ok-ink">개수 확정 · {chosen}개{reweighted ? ' · 가중치 변경 (근거 없음)' : ''}</span>}
         </div>
         <div className="mt-3">{answer ? <Markdown text={answer} /> : <p className="text-sm text-sub">답변이 비어 있습니다.</p>}</div>
         <button type="button" onClick={onReset} className={`${btnLine} mt-4`}>
           새 요청
         </button>
       </section>
-      {chosen && sid && <ResultUpload sid={sid} />}
+      {chosen && sid && <ResultUpload sid={sid} reweighted={reweighted} />}
     </>
   )
 }
 
 // 사용자가 학습 키트로 학습한 뒤 결과 파일을 올리면 판정한다 (선별·무작위·전체면 선별 효과 판정, 선별만이면 결과 확인)
-function ResultUpload({ sid }: { sid: string }) {
+function ResultUpload({ sid, reweighted }: { sid: string; reweighted: boolean }) {
   const [res, setRes] = useState<Judgement | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -652,7 +724,7 @@ function ResultUpload({ sid }: { sid: string }) {
     <section aria-label="학습 결과 올리기" className={`${card} p-6`}>
       <h2 className="m-0 text-lg font-semibold">학습 결과 올리기</h2>
       <p className="mt-1.5 mb-0 text-sm text-[#475060]">
-        노트북이 끝나면 결과 폴더(curation_results)의 결과 파일을 올립니다. 비교 학습이면 선별 효과를 판정하고, 선별만 학습했으면 성공률과 우리 실험의 비슷한 결과를 보여 줍니다.
+        노트북이 끝나면 결과 폴더(curation_results)의 결과 파일을 올립니다. 비교 학습이면 선별 효과를 판정하고, 선별만 학습했으면 {reweighted ? '성공률만 보여 줍니다 (가중치를 바꾼 선별은 비교할 실험이 없습니다).' : '성공률과 우리 실험의 비슷한 결과를 보여 줍니다.'}
       </p>
       <label className="mt-4 inline-flex h-10 cursor-pointer items-center rounded-md border border-field bg-white px-4 text-sm text-ink">
         {busy ? '판정 중' : '결과 파일 고르기'}
