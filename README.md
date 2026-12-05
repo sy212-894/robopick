@@ -16,8 +16,9 @@ robomimic Can (여러 사람이 모은 시범 300개, 학습 후보 270개) 기�
 | 예산 60개에서 다른 고르는 방법 9가지와 비교 | 6가지는 시드 3개 모두 우리 방법이 높음, 3가지는 3개 중 2개 |
 | 학습 키트 재현 (Kaggle T4) | 우리 실험과 시험 100번 중 100번 결과가 같음 |
 | Square (더 어려운 작업, 600 epoch, 시험 500 step, 새 위치 100회 × 시드 3) | 선별 150개 36.7%, 무작위 150개 32.3%, 전체 42.3%. 선별 효과는 구분 불가(+4.3%p, 95% 구간 −3.3 ~ +12.0). 앞선 실험(400 step, 시험 50회)의 +10.7%p는 확인되지 않음 |
+| Lift (쉬운 작업, 160 epoch, 시험 500 step, 새 위치 100회 × 시드 3) | 선별 150개 95.7%, 무작위 150개 78.0%, 전체 54.0%. 선별이 무작위보다 +17.7%p(95% 구간 +12.8 ~ +22.6). 학습 중간 시점의 결과이며, 200 epoch의 앞선 확인(시드 1개)에서는 차이가 보이지 않음 |
 
-자세한 수치는 [docs/12_budget60.md](docs/12_budget60.md), [docs/06_square.md](docs/06_square.md), [docs/16_kit_judge.md](docs/16_kit_judge.md), [docs/26_evidence.md](docs/26_evidence.md)(Square 재실험)에 있습니다. Lift는 학습 키트가 끝까지 도는지만 확인했고 선별 효과의 근거는 아직 없습니다. 답변 정확도 평가의 질문셋과 전후 비교는 [eval/](eval/)에 있습니다.
+자세한 수치는 [docs/12_budget60.md](docs/12_budget60.md), [docs/06_square.md](docs/06_square.md), [docs/16_kit_judge.md](docs/16_kit_judge.md), [docs/26_evidence.md](docs/26_evidence.md)(Square 재실험, Lift 본 실험)에 있습니다. 답변 정확도 평가의 질문셋과 전후 비교는 [eval/](eval/)에 있습니다.
 
 ## 사용자 흐름
 
@@ -34,8 +35,8 @@ robomimic Can (여러 사람이 모은 시범 300개, 학습 후보 270개) 기�
 
 | 구분 | 내용 |
 |---|---|
-| 됨 | Can MH, Square MH, Panda 로봇의 robomimic .hdf5 (low_dim, 행동 7차원, 2GB 이하) |
-| 일부 됨 | Lift MH와 그 밖의 Panda 데이터: 진단·선별·키트까지, 추천 개수의 근거는 없음 |
+| 됨 | Can MH, Square MH, Lift MH, Panda 로봇의 robomimic .hdf5 (low_dim, 행동 7차원, 2GB 이하) |
+| 일부 됨 | 그 밖의 Panda 데이터: 진단·선별·키트까지, 추천 개수의 근거는 없음 |
 | 진단만 | LIBERO .hdf5 (올리기, 데이터셋 화면), LeRobot v3 폴더 (데이터셋 화면). 추천 개수와 학습 키트 없음, 근거 없음 |
 | 안 됨 | 다른 로봇, 두 팔·Transport·Tool Hang, 이미지만 있는 파일, LeRobot 올리기·rosbag·csv·zip |
 

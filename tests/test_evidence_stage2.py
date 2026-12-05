@@ -58,7 +58,8 @@ def test_lift_ceiling_row_recommends_by_drop_and_says_so(tmp_path):
     assert lift["dataset"] == "lift_mh" and lift["ceiling"] and lift["gain_vs_random"]["verdict"] == "구분 불가"
     r = E.recommend("lift_mh", {"rows": rows})
     assert r["budget"] == 150 and r["basis"] == "drop_vs_full" and "차이를 볼 수 없음" in r["reason"]
-    assert "160 epoch, 시험 500 step" in P._evidence_text("lift_mh", 150, False, {"rows": rows})
+    text = P._evidence_text("lift_mh", 150, False, {"rows": rows})
+    assert "160 epoch, 시험 500 step" in text and "더 길게 학습했을 때" in text and "더 길게 학습했을 때" in r["reason"]
 
 
 def test_lift_invalid_makes_no_row(tmp_path):

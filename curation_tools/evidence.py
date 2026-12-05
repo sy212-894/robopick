@@ -32,6 +32,8 @@ STAGE2_BUDGET = 150
 # (데이터, 판정 실험, 이름, 같은 자리에 있던 지난 행의 시험 조건)
 STAGE2 = [("square_mh", "b1", "B1 Square 재실험", {"epoch": 600, "horizon": 400, "eval_n": 50}),
           ("lift_mh", "b2", "B2 Lift", None)]
+# 결과를 읽는 범위를 행에 붙인다. 판정과 추천 규칙은 바꾸지 않는다 (specs/06_evidence/plan.md, 2026-12-06 B2 결과를 본 뒤)
+CAUTION = {"b2": "학습 중간인 160 epoch 한 시점의 결과이며, 더 길게 학습했을 때도 선별이 낫다는 근거는 아님"}
 RULE = ("전체 대비 하락 5%p 이내가 확인된 가장 작은 개수 → 없으면 무작위보다 높다고 확인된 가장 큰 개수 → 없으면 추천 없음 "
         "(주 판정 기준, 2026-10-17 예산 60 2차 결과 전에 정함)")
 
@@ -99,6 +101,8 @@ def _stage2_row(dataset: str, exp: str, name: str, res: dict) -> dict:
            "gain_vs_random": _cmp(res["criterion1"]), "drop_vs_full": _cmp(res["criterion2"], drop=True)}
     if exp == "b2" and res["pooled"][f"random_{STAGE2_BUDGET}"]["rate"] >= J.CEILING:
         row["ceiling"] = True
+    if exp in CAUTION:
+        row["notice"] = CAUTION[exp]
     return row
 
 
