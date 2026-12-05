@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Markdown from '../components/Markdown'
-import { getDoc, postResult, type Judgement } from '../lib/api'
-import { pct, pp, signed } from '../lib/fmt'
+import ToolCards from '../components/ToolCards'
+import { getDoc, postPreview, postStop, type Intake } from '../lib/api'
+import { toolInput, toolResult, type Call } from '../lib/tools'
+import ResultUpload from '../components/ResultUpload'
 import { streamSSE, type DifyEvent } from '../lib/sse'
 
 // 데모: 요청 → Dify 실행(실시간) → 개수 확인 카드(사람) → 선별·검수·학습 키트 → 보고 → 결과 파일 올리기 → 판정.
 // 화면의 숫자는 모두 Dify 이벤트(노드 출력)와 도구 결과에서 온다
 
-type Phase = 'idle' | 'running' | 'pending' | 'resuming' | 'done' | 'rejected' | 'error'
+type Phase = 'idle' | 'running' | 'pending' | 'resuming' | 'done' | 'rejected' | 'stopped' | 'error'
 
 type NodeRow = { id: string; type: string; title: string; done: boolean; elapsed?: number }
-type Call = { id: string; name: string; at: Date; elapsed?: number }
 type Evidence = {
   file: string
   title: string
@@ -33,7 +34,17 @@ type Review = {
   train_set: { n_demos: number; total_frames: number }
 }
 // 진단 정리 노드의 출력: 개수 확인 카드에 보여 줄 진단·추천과 기본 개수
-type Diag = { status: string; run_id: string; dataset: string; default_budget: string; diag_md: string }
+type Diag = { status: string; run_id: string; dataset: string; default_budget: string; diag_md: string; plans?: string; methods_md?: string }
+// 선별안 하나. 값은 모두 도구 서버(curation_tools/plans.py)가 만든다
+type Plan = { budget: number; label: string; all: boolean; evidence: string; minutes: number }
+function parsePlans(s?: string): Plan[] {
+  try {
+    const v: unknown = JSON.parse(s || '[]')
+    return Array.isArray(v) ? (v as Plan[]) : []
+  } catch {
+    return []
+  }
+}
 type Form = { token: string; runId: string; content: string }
 // 검수 알림은 {check, detail} 객체로 온다 (예전 형식은 문자열)
 type Note = string | { check?: string; detail?: string }
@@ -94,6 +105,7 @@ export default function Demo() {
   const [diag, setDiag] = useState<Diag | null>(null)
   const [action, setAction] = useState<'select' | 'cancel' | null>(null)
   const [chosen, setChosen] = useState('')
+  const [reweighted, setReweighted] = useState(false)
   const [convId, setConvId] = useState('')
   const [answer, setAnswer] = useState('')
   const [cost, setCost] = useState<number | null>(null)
@@ -102,6 +114,14 @@ export default function Demo() {
   const segStart = useRef<number | null>(null)
   const [, tick] = useState(0)
   const abort = useRef<AbortController | null>(null)
+  // 중지: 처음 요청의 task_id로 멈춘다. 승인 뒤 다시 받는 지난 상태에는 다른 값이 섞여 있다
+  const [taskId, setTaskId] = useState('')
+  const [stopping, setStopping] = useState(false)
+  const [stopNote, setStopNote] = useState<string | null>(null)
+  const stopped = useRef(false)
+  const stopTimer = useRef<number | undefined>(undefined)
+  // 진행 상자: null이면 상태에 따라 (실행·대기 중 펼침, 끝나면 접음)
+  const [openProgress, setOpenProgress] = useState<boolean | null>(null)
 
   const busy = phase === 'running' || phase === 'resuming'
   useEffect(() => {
@@ -127,6 +147,8 @@ export default function Demo() {
   }
 
   function onEvent(e: DifyEvent) {
+    // Dify 이벤트의 data는 이벤트·노드 종류마다 모양이 달라 여기서만 any로 읽는다
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const d = (e.data ?? {}) as Record<string, any>
     if (typeof e.conversation_id === 'string' && e.conversation_id) setConvId(e.conversation_id)
     switch (e.event) {
@@ -146,22 +168,41 @@ export default function Demo() {
           copy[k] = { ...row, elapsed: d.node_type === 'human-input' ? undefined : row.elapsed }
           return copy
         })
-        if (done && d.node_type === 'tool') {
+        if (d.node_type === 'tool') {
           const out = d.outputs?.json?.[0]
-          if (d.node_id === 'review' && out?.run_id) setReview(out as Review)
-          setCalls((cs) => (cs.some((c) => c.id === d.node_id) ? cs : [...cs, { id: d.node_id, name: toolName(d.title, d.node_id), at: new Date(), elapsed: d.elapsed_time }]))
+          if (done && d.node_id === 'review' && out?.run_id) setReview(out as Review)
+          const result = done ? toolResult(out ?? d.error ?? d.outputs?.text) : undefined
+          const row: Call = {
+            id: d.node_id, name: toolName(d.title, d.node_id), at: new Date(), done,
+            elapsed: done ? d.elapsed_time : undefined, input: toolInput(d.inputs), ...result,
+            failed: done && (result?.failed || !!d.error || d.status === 'failed' || d.status === 'exception'),
+          }
+          setCalls((cs) => {
+            const k = cs.findIndex((c) => c.id === d.node_id)
+            if (k < 0) return [...cs, row]
+            if (!done) return cs
+            const copy = cs.slice()
+            copy[k] = { ...row, at: cs[k].at, input: row.input?.length ? row.input : cs[k].input }
+            return copy
+          })
         }
         break
       }
       case 'agent_log': {
         const label: string = d.label ?? ''
         if (label.startsWith('CALL ')) {
+          const done = d.status !== 'start'
+          const out = d.data?.output
+          const result = done ? toolResult(out?.tool_response ?? d.error) : undefined
+          const patch: Partial<Call> = done
+            ? { done, elapsed: d.metadata?.elapsed_time, input: toolInput(out?.tool_call_input), ...result, failed: result?.failed || d.status === 'error' }
+            : {}
           setCalls((cs) => {
             const k = cs.findIndex((c) => c.id === d.id)
-            if (k < 0) return [...cs, { id: d.id, name: label.slice(5), at: new Date() }]
-            if (d.status === 'start') return cs
+            if (k < 0) return [...cs, { id: d.id, name: label.slice(5), at: new Date(), ...patch }]
+            if (!done) return cs
             const copy = cs.slice()
-            copy[k] = { ...copy[k], elapsed: d.metadata?.elapsed_time }
+            copy[k] = { ...copy[k], ...patch }
             return copy
           })
         } else if (label.endsWith(' Thought')) {
@@ -187,7 +228,7 @@ export default function Demo() {
         setAnswer(String(e.answer ?? ''))
         break
       case 'message_end': {
-        const u = (e.metadata as any)?.usage
+        const u = (e.metadata as { usage?: { total_price?: string | number } } | undefined)?.usage
         if (u?.total_price) setCost(Number(u.total_price))
         break
       }
@@ -219,6 +260,38 @@ export default function Demo() {
     setCost(null)
     setActiveMs(0)
     segStart.current = null
+    setTaskId('')
+    setStopping(false)
+    setStopNote(null)
+    stopped.current = false
+    window.clearTimeout(stopTimer.current)
+    setOpenProgress(null)
+  }
+
+  async function stop() {
+    if (!taskId || !convId || stopping) return
+    setStopping(true)
+    setStopNote(null)
+    stopped.current = true
+    const ac = abort.current
+    try {
+      await postStop(taskId, convId)
+    } catch (err) {
+      setStopNote((err as Error).message)
+    }
+    // 멈추면 흐름이 스스로 끝난다. 끝 신호가 오지 않으면 화면에서 연결을 끊는다
+    stopTimer.current = window.setTimeout(() => {
+      if (abort.current !== ac) return
+      ac?.abort()
+      endSeg()
+      setPhase('stopped')
+    }, 15000)
+  }
+
+  function finish(next: Phase) {
+    window.clearTimeout(stopTimer.current)
+    setOpenProgress(null)
+    setPhase(stopped.current ? 'stopped' : next)
   }
 
   async function send(q = query) {
@@ -233,34 +306,36 @@ export default function Demo() {
     try {
       await streamSSE('/api/chat', { query: q }, (e) => {
         if (e.event === 'workflow_paused') paused = true
+        if (typeof e.task_id === 'string' && e.task_id) setTaskId((t) => t || (e.task_id as string))
         onEvent(e)
       }, ac.signal)
-      setPhase(paused ? 'pending' : 'done')
+      finish(paused ? 'pending' : 'done')
     } catch (err) {
       if (ac.signal.aborted) return
-      setError((err as Error).message)
-      setPhase('error')
+      if (!stopped.current) setError((err as Error).message)
+      finish('error')
     } finally {
       endSeg()
     }
   }
 
-  async function decide(act: 'select' | 'cancel', budget: string) {
+  async function decide(act: 'select' | 'cancel', budget: string, weights: string) {
     if (!form) return
     setAction(act)
     setChosen(budget)
+    setReweighted(isCustom(weights))
     setPhase('resuming')
     startSeg()
     const ac = new AbortController()
     abort.current = ac
     try {
       // 카드의 입력칸 값(고를 개수)을 Dify 양식 입력으로 넘긴다
-      await streamSSE('/api/approve', { form_token: form.token, action: act, workflow_run_id: form.runId, conversation_id: convId, inputs: { budget } }, onEvent, ac.signal)
-      setPhase(act === 'select' ? 'done' : 'rejected')
+      await streamSSE('/api/approve', { form_token: form.token, action: act, workflow_run_id: form.runId, conversation_id: convId, inputs: { budget, weights } }, onEvent, ac.signal)
+      finish(act === 'select' ? 'done' : 'rejected')
     } catch (err) {
       if (ac.signal.aborted) return
-      setError((err as Error).message)
-      setPhase('error')
+      if (!stopped.current) setError((err as Error).message)
+      finish('error')
     } finally {
       endSeg()
     }
@@ -271,6 +346,8 @@ export default function Demo() {
   const lastMain = Math.max(-1, ...nodes.map((n) => MAIN.indexOf(n.id)))
   const upcoming = busy || phase === 'pending' ? MAIN.slice(lastMain + 1).filter((id) => !seen.has(id)) : []
   const agentCalls = calls.filter((c) => !nodes.some((n) => n.id === c.id))
+  const ended = phase === 'done' || phase === 'rejected' || phase === 'stopped' || phase === 'error'
+  const showProgress = openProgress ?? !ended
 
   const status: Record<Phase, [string, string]> = {
     idle: ['요청 전', 'text-sub'],
@@ -279,6 +356,7 @@ export default function Demo() {
     resuming: [action === 'cancel' ? '취소 처리 중' : '선별·검수·학습 키트 만드는 중', 'text-accent'],
     done: ['완료', 'text-ok'],
     rejected: ['취소됨', 'text-sub'],
+    stopped: ['중지함', 'text-sub'],
     error: ['오류', 'text-danger'],
   }
 
@@ -350,17 +428,37 @@ export default function Demo() {
               <section className={`${card} p-5`}>
                 <div className="mb-3.5 flex items-baseline justify-between">
                   <h2 className="m-0 text-[15px] font-semibold">진행</h2>
-                  <span className="font-mono text-xs text-sub">
-                    {busy ? `${elapsed.toFixed(1)}초 경과` : `총 ${elapsed.toFixed(1)}초${form ? ' (개수 확인 대기 제외)' : ''}`}
+                  <span className="flex items-center gap-3">
+                    <span className="font-mono text-xs text-sub">
+                      {busy ? `${elapsed.toFixed(1)}초 경과` : `총 ${elapsed.toFixed(1)}초${form ? ' (개수 확인 대기 제외)' : ''}`}
+                    </span>
+                    {busy && action !== 'cancel' && (
+                      <button type="button" onClick={stop} disabled={!taskId || !convId || stopping} className={`${btnLine} !h-8 disabled:cursor-wait disabled:opacity-60`}>
+                        {stopping ? '중지하는 중' : '중지'}
+                      </button>
+                    )}
+                    {ended && (
+                      <button type="button" aria-expanded={showProgress} onClick={() => setOpenProgress(!showProgress)} className={`${btnLine} !h-8`}>
+                        {showProgress ? '접기' : '펼치기'}
+                      </button>
+                    )}
                   </span>
                 </div>
+                {stopping && busy && <p role="status" className="mt-0 mb-2 text-[13px] text-sub">이미 시작한 단계 하나는 끝날 수 있습니다. 새 선별과 키트는 시작하지 않습니다.</p>}
+                {!showProgress && (
+                  <p className="m-0 text-[13px] text-[#475060]">
+                    {status[phase][0]} · 단계 {nodes.length}개 · 도구 {calls.length}회{calls.some((c) => c.failed) ? ` (실패 ${calls.filter((c) => c.failed).length}회)` : ''} · {elapsed.toFixed(1)}초
+                  </p>
+                )}
+                <div hidden={!showProgress}>
                 <ol className="relative m-0 flex list-none flex-col p-0">
                   <div className="absolute top-5 bottom-5 left-1 w-0.5 bg-line" />
                   {nodes.map((n) => {
                     const human = n.type === 'human-input'
                     const waiting = human && !n.done
-                    const name = human ? (waiting ? '개수 확인 대기' : action === 'cancel' ? '개수 확인 취소' : `개수 확정 ${chosen}개`) : STEP[n.id] ?? n.title
-                    const dot = waiting || !n.done ? DOT.wait : human && action === 'cancel' ? DOT.stop : DOT.ok
+                    const name = human ? (waiting ? '개수 확인 대기' : action === 'cancel' ? '개수 확인 취소' : `개수 확정 ${chosen}개${reweighted ? ' · 가중치 변경' : ''}`) : STEP[n.id] ?? n.title
+                    const cut = ended && !n.done
+                    const dot = cut ? DOT.stop : waiting || !n.done ? DOT.wait : human && action === 'cancel' ? DOT.stop : DOT.ok
                     const tool = TOOL_OF[n.type] ?? (n.type === 'agent' ? `${model ?? 'LLM'} · 도구 ${agentCalls.length}회` : toolName(n.title, n.id))
                     return (
                       <li key={n.id}>
@@ -368,7 +466,7 @@ export default function Demo() {
                           <span className={dot} />
                           <span className={`flex-1 text-sm ${!n.done ? 'text-accent' : 'text-ink'}`}>{name}</span>
                           <span className="font-mono text-xs text-sub">{tool}</span>
-                          <span className="w-16 text-right font-mono text-xs text-body">{waiting ? '대기 중' : n.done ? sec(n.elapsed) : '진행 중'}</span>
+                          <span className="w-16 text-right font-mono text-xs text-body">{cut ? '끝나지 않음' : waiting ? '대기 중' : n.done ? sec(n.elapsed) : '진행 중'}</span>
                         </div>
                         {n.type === 'agent' && agentCalls.length > 0 && (
                           <ul className="m-0 mb-1 ml-6 flex list-none flex-col gap-1 p-0">
@@ -391,18 +489,39 @@ export default function Demo() {
                     </li>
                   ))}
                 </ol>
+                <ToolCards calls={calls} ended={ended} />
+                </div>
               </section>
             )}
 
-            {agentText && phase !== 'done' && phase !== 'rejected' && (
+            {phase === 'stopped' && (
+              <section className={`${card} p-6`}>
+                <h2 className="m-0 text-lg font-semibold">중지함</h2>
+                <p className="mt-2 text-sm text-[#475060]">
+                  실행을 중지했습니다. 중지를 누르기 전에 시작한 단계 하나는 끝났을 수 있고, 그 뒤에는 새 선별과 학습 키트를 만들지 않습니다. 실제로 무엇이 실행됐는지는 실행 기록에서 확인합니다.
+                </p>
+                {stopNote && <p role="alert" className="mt-2 mb-0 text-sm text-danger">{stopNote}</p>}
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  <button type="button" onClick={reset} className={btnLine}>
+                    새 요청
+                  </button>
+                  <Link to={`/runs?sid=${convId}`} className="text-[13px]">
+                    이 대화의 기록 보기
+                  </Link>
+                </div>
+              </section>
+            )}
+
+            {agentText && phase !== 'done' && phase !== 'rejected' && phase !== 'stopped' && (
               <section className={`${card} p-6`}>
                 <h2 className="m-0 mb-2 text-[15px] font-semibold">에이전트 답변</h2>
+                {form && <p className="mt-0 mb-3 text-[13px] text-sub">개수를 확정하기 전의 답변입니다. 여기의 추천 개수와 근거는 기본 가중치 기준입니다.</p>}
                 <Markdown text={agentText} />
               </section>
             )}
 
             {form && (phase === 'pending' || phase === 'resuming') && (
-              <Confirm diag={diag} form={form} busy={phase === 'resuming'} action={action} onDecide={decide} />
+              <Confirm diag={diag} form={form} sid={convId} busy={phase === 'resuming'} action={action} onDecide={decide} />
             )}
 
             {phase === 'rejected' && (
@@ -420,7 +539,7 @@ export default function Demo() {
               </section>
             )}
 
-            {phase === 'done' && <Report answer={answer} chosen={action === 'select' ? chosen : null} sid={convId} onReset={reset} />}
+            {phase === 'done' && <Report answer={answer} chosen={action === 'select' ? chosen : null} reweighted={reweighted} sid={convId} onReset={reset} />}
           </div>
 
           <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
@@ -474,26 +593,63 @@ export default function Demo() {
 
 // ---------- 개수 확인 카드 (사람 확인): 진단·추천·근거를 보고 고를 개수를 확정한다 ----------
 
-function Confirm({ diag, form, busy, action, onDecide }: {
+// 품질 신호 가중치. 순서와 범위(0~3)는 도구 서버(curation_tools/select_demos.py)와 같다
+const SIGNALS = ['길이', '정지 비율', '이동 거리', '그리퍼 개폐']
+const isCustom = (weights: string) => new Set(weights.split(',')).size > 1
+
+function Confirm({ diag, form, sid, busy, action, onDecide }: {
   diag: Diag | null
   form: Form
+  sid: string
   busy: boolean
   action: 'select' | 'cancel' | null
-  onDecide: (a: 'select' | 'cancel', budget: string) => void
+  onDecide: (a: 'select' | 'cancel', budget: string, weights: string) => void
 }) {
   const [value, setValue] = useState(diag?.default_budget ?? '')
   const [err, setErr] = useState<string | null>(null)
   useEffect(() => setValue(diag?.default_budget ?? ''), [diag?.default_budget])
   // 진단이 없으면(이벤트를 놓친 경우) Dify 양식 본문을 그대로 보여 준다. 입력칸 자리 표시는 지운다
   const body = diag?.diag_md || form.content.replace(/\{\{#\$output\.\w+#\}\}/g, '').replace(/^## .*\n/, '')
+  const plans = parsePlans(diag?.plans)
+  const all = plans.find((p) => p.all)
+  const isAll = !!all && Number(value) === all.budget
+  const [w, setW] = useState([1, 1, 1, 1])
+  const weights = w.join(',')
+  const zero = w.every((x) => x === 0)
+  const custom = !zero && !isAll && isCustom(weights)
+  const [seen, setSeen] = useState<{ key: string; text: string } | null>(null)
+  const key = `${value}|${weights}`
+  const runId = diag?.run_id
+  useEffect(() => {
+    const n = Number(value)
+    if (!custom || !runId || !Number.isInteger(n) || n < 10) return
+    const t = setTimeout(() => {
+      postPreview({ conversation_id: sid, run_id: runId, budget: n, weights })
+        .then((p) => setSeen({ key, text: `기본 가중치로 고를 때와 비교해 ${p.changed}개가 바뀝니다` }))
+        .catch((e) => setSeen({ key, text: (e as Error).message }))
+    }, 500)
+    return () => clearTimeout(t)
+  }, [custom, runId, sid, value, weights, key])
+  // 가중치를 바꾸면 추천 개수와 실험 근거(기본 가중치의 것)는 이번 선별에 해당하지 않는다
+  const shownBody = custom
+    ? body
+        .split('\n')
+        .filter((l) => !l.includes('추천 개수') && !l.includes('학습 실험으로'))
+        .join('\n')
+    : body
   const submit = () => {
     const n = Number(value)
-    if (!Number.isInteger(n) || n < 10) {
-      setErr('10 이상의 정수를 넣어 주세요')
+    if (!Number.isInteger(n) || n < 10 || (all && n > all.budget)) {
+      setErr(all ? `10부터 ${all.budget} 사이의 정수를 넣어 주세요` : '10 이상의 정수를 넣어 주세요')
+      return
+    }
+    if (zero && !isAll) {
+      setErr('가중치를 모두 0으로 둘 수 없습니다')
       return
     }
     setErr(null)
-    onDecide('select', String(n))
+    // 전체를 쓰면 가중치는 결과에 영향이 없으므로 기본값으로 보낸다 (진행 표시와 기록에 '가중치 변경'이 남지 않게)
+    onDecide('select', String(n), isAll ? '1,1,1,1' : weights)
   }
   return (
     <section aria-label="고를 개수 확인" className="overflow-hidden rounded-[10px] border border-[#9fb8ec] bg-white px-6 pb-6">
@@ -508,8 +664,74 @@ function Confirm({ diag, form, busy, action, onDecide }: {
         <span className="rounded-xl bg-accent-soft px-2.5 py-1 text-xs text-accent-ink">사용자 확인 필요</span>
       </div>
       <div className="mt-3">
-        <Markdown text={body} />
+        <Markdown text={shownBody} />
       </div>
+      {plans.length > 0 && (
+        <fieldset className="m-0 mt-5 border-0 p-0" disabled={busy}>
+          <legend className="mb-2 p-0 text-[15px] font-semibold">몇 개를 고를지</legend>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {plans.map((p) => {
+              const on = Number(value) === p.budget
+              return (
+                <button
+                  key={p.budget}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => {
+                    setValue(String(p.budget))
+                    setErr(null)
+                  }}
+                  className={`flex cursor-pointer flex-col gap-1.5 rounded-md border p-3 text-left disabled:cursor-wait ${on ? 'border-accent bg-accent-soft' : 'border-field bg-white'}`}
+                >
+                  <span className="text-[15px] font-semibold text-ink">{custom ? p.label.replace(' (추천)', '') : p.label}</span>
+                  <span className="text-[13px] leading-normal text-[#475060]">{custom && !p.all ? '근거 없음 (가중치 변경)' : p.evidence}</span>
+                  <span className="mt-auto text-xs text-sub">정식 학습 1묶음 예상 약 {p.minutes}분</span>
+                </button>
+              )
+            })}
+          </div>
+        </fieldset>
+      )}
+      {runId && (
+        <details className="mt-4 rounded-md border border-line px-3.5 py-3">
+          <summary className="cursor-pointer text-[15px] font-semibold">품질 신호 가중치 {custom ? '(바꿈 · 근거 없음)' : '(기본)'}</summary>
+          <p className="mt-2 mb-3 text-[13px] text-sub">
+            0은 그 신호를 쓰지 않고, 숫자가 클수록 크게 봅니다. 네 값의 비율이 같으면 기본과 같습니다.{isAll ? ' 전체를 쓰면 가중치는 결과에 영향이 없습니다.' : ''}
+          </p>
+          <div className="flex flex-wrap gap-4">
+            {SIGNALS.map((name, i) => (
+              <label key={name} className="flex flex-col gap-1.5 text-[13px] text-[#475060]">
+                {name}
+                <select
+                  value={w[i]}
+                  disabled={busy}
+                  onChange={(e) => {
+                    setW(w.map((x, j) => (j === i ? Number(e.target.value) : x)))
+                    setErr(null)
+                  }}
+                  className="h-10 w-24 rounded-md border border-field bg-white px-2 text-[15px] text-ink"
+                >
+                  {[0, 1, 2, 3].map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+        </details>
+      )}
+      {custom && (
+        <p role="status" className="mt-3 mb-0 rounded-md bg-line-soft px-3.5 py-2.5 text-[13px] text-ink">
+          {!(Number.isInteger(Number(value)) && Number(value) >= 10) ? '고를 개수를 넣으면 바뀌는 시범 수를 보여 줍니다' : seen?.key === key ? seen.text : '바뀌는 시범 수 계산 중'} · <b>근거 없음</b>: 추천 개수와 실험 결과는 기본 가중치의 것이라 이번 선별에는 해당하지 않습니다.
+        </p>
+      )}
+      {diag?.methods_md && (
+        <div className="mt-4">
+          <Markdown text={diag.methods_md} />
+        </div>
+      )}
       <form
         className="mt-5 flex flex-wrap items-end gap-3"
         onSubmit={(e) => {
@@ -538,12 +760,12 @@ function Confirm({ diag, form, busy, action, onDecide }: {
           disabled={busy}
           className="h-11 cursor-pointer rounded-md bg-accent px-[22px] text-[15px] font-semibold text-white disabled:cursor-wait disabled:opacity-60"
         >
-          {busy && action === 'select' ? '처리 중' : '이 개수로 고르기'}
+          {busy && action === 'select' ? '처리 중' : isAll ? '선별 없이 전체로 진행' : '이 개수로 고르기'}
         </button>
         <button
           type="button"
           disabled={busy}
-          onClick={() => onDecide('cancel', value)}
+          onClick={() => onDecide('cancel', value, weights)}
           className="h-11 cursor-pointer rounded-md border border-field bg-white px-[18px] text-[15px] text-ink disabled:cursor-wait disabled:opacity-60"
         >
           {busy && action === 'cancel' ? '처리 중' : '취소'}
@@ -551,7 +773,7 @@ function Confirm({ diag, form, busy, action, onDecide }: {
       </form>
       {err && <p role="alert" className="mt-2 mb-0 text-[13px] text-danger">{err}</p>}
       <p className="mt-4 mb-0 text-[13px] text-sub">
-        고르면 바로 선별·검수하고 학습 키트를 만듭니다. 학습은 하지 않으며 GPU를 쓰지 않습니다. 개수는 10부터 선별 후보 수까지입니다.
+        고르면 바로 선별·검수하고 학습 키트를 만듭니다. 학습은 하지 않으며 GPU를 쓰지 않습니다. 개수는 10부터 선별 후보 수까지이며, 후보 수를 그대로 넣으면 선별하지 않습니다.
       </p>
     </section>
   )
@@ -559,131 +781,21 @@ function Confirm({ diag, form, busy, action, onDecide }: {
 
 // ---------- 보고: 최종 답변(학습 키트·근거·수집 계획) + 학습 결과 올리기 → 판정 ----------
 
-function Report({ answer, chosen, sid, onReset }: { answer: string; chosen: string | null; sid: string; onReset: () => void }) {
+function Report({ answer, chosen, reweighted, sid, onReset }: { answer: string; chosen: string | null; reweighted: boolean; sid: string; onReset: () => void }) {
   return (
     <>
       <section className={`${card} p-6`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="m-0 text-lg font-semibold">보고</h2>
-          {chosen && <span className="rounded-xl bg-ok-soft px-2.5 py-1 text-xs text-ok-ink">개수 확정 · {chosen}개</span>}
+          {chosen && <span className="rounded-xl bg-ok-soft px-2.5 py-1 text-xs text-ok-ink">개수 확정 · {chosen}개{reweighted ? ' · 가중치 변경 (근거 없음)' : ''}</span>}
         </div>
         <div className="mt-3">{answer ? <Markdown text={answer} /> : <p className="text-sm text-sub">답변이 비어 있습니다.</p>}</div>
         <button type="button" onClick={onReset} className={`${btnLine} mt-4`}>
           새 요청
         </button>
       </section>
-      {chosen && sid && <ResultUpload sid={sid} />}
+      {chosen && sid && <ResultUpload sid={sid} reweighted={reweighted} />}
     </>
-  )
-}
-
-// 사용자가 학습 키트로 학습한 뒤 결과 파일을 올리면 판정한다 (선별·무작위·전체면 선별 효과 판정, 선별만이면 결과 확인)
-function ResultUpload({ sid }: { sid: string }) {
-  const [res, setRes] = useState<Judgement | null>(null)
-  const [err, setErr] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const onFile = async (f: File | undefined) => {
-    if (!f) return
-    setErr(null)
-    setRes(null)
-    if (!f.name.endsWith('.json')) {
-      setErr('노트북이 만든 결과 파일(results_main_<지문>.json)을 골라 주세요')
-      return
-    }
-    setBusy(true)
-    try {
-      setRes(await postResult(sid, await f.text()))
-    } catch (e) {
-      setErr((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-  const names: Record<string, string> = { curated: '선별', random: '무작위', train: '전체' }
-  const g = res?.gain_vs_random
-  const d = res?.drop_vs_full
-  return (
-    <section aria-label="학습 결과 올리기" className={`${card} p-6`}>
-      <h2 className="m-0 text-lg font-semibold">학습 결과 올리기</h2>
-      <p className="mt-1.5 mb-0 text-sm text-[#475060]">
-        노트북이 끝나면 결과 폴더(curation_results)의 결과 파일을 올립니다. 비교 학습이면 선별 효과를 판정하고, 선별만 학습했으면 성공률과 우리 실험의 비슷한 결과를 보여 줍니다.
-      </p>
-      <label className="mt-4 inline-flex h-10 cursor-pointer items-center rounded-md border border-field bg-white px-4 text-sm text-ink">
-        {busy ? '판정 중' : '결과 파일 고르기'}
-        <input type="file" accept=".json,application/json" className="sr-only" disabled={busy} onChange={(e) => onFile(e.target.files?.[0])} />
-      </label>
-      {err && <p role="alert" className="mt-3 mb-0 text-[13px] text-danger">{err}</p>}
-      {res && (
-        <div className="mt-5 border-t border-line-soft pt-4">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h3 className="m-0 text-[15px] font-semibold">{res.title}</h3>
-            <span className="text-[13px] text-sub">
-              {res.dataset} · 선별 {res.budget}개 · {res.epoch} epoch{res.platform ? ` · ${res.platform}` : ''}
-            </span>
-          </div>
-          <table className="mt-3 w-full max-w-[520px] border-collapse text-sm tabular-nums">
-            <tbody>
-              {Object.entries(res.rates).map(([k, x]) => (
-                <tr key={k}>
-                  <td className="border-b border-line-soft py-2">{names[k] ?? k}</td>
-                  <td className="border-b border-line-soft py-2 text-right font-medium">{pct(x!.rate)}</td>
-                  <td className="border-b border-line-soft py-2 pl-3 text-right text-sub">
-                    {x!.success}/{x!.rollouts} · {pct(x!.ci95[0])}~{pct(x!.ci95[1])}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {res.kind === 'effect' && (
-            <ul className="mt-4 mb-0 flex list-none flex-col gap-2 p-0 text-sm">
-              {g && (
-                <li className="flex flex-wrap items-baseline gap-2.5">
-                  <span className={`rounded px-2 py-0.5 text-xs ${g.verdict.startsWith('차이 있음') ? 'bg-ok-soft text-ok-ink' : 'bg-line-soft text-body'}`}>{g.verdict}</span>
-                  <span>선별 − 무작위 {pp(g.diff, 1)}</span>
-                  <span className="text-sub">(95% 신뢰구간 {signed(g.ci95[0], 1)} ~ {signed(g.ci95[1], 1)}%p)</span>
-                </li>
-              )}
-              {d && (
-                <li className="flex flex-wrap items-baseline gap-2.5">
-                  <span className={`rounded px-2 py-0.5 text-xs ${d.confirmed ? 'bg-ok-soft text-ok-ink' : 'bg-line-soft text-body'}`}>
-                    {d.confirmed ? '하락 기준 충족' : '하락 기준 확인 안 됨'}
-                  </span>
-                  <span>전체 − 선별 {pp(d.diff, 1)}</span>
-                  <span className="text-sub">(신뢰구간 위쪽 끝 {signed(d.ci95[1], 1)}%p, 기준 +5%p 이하)</span>
-                </li>
-              )}
-              {(res.missing ?? []).map((m) => (
-                <li key={m} className="text-[13px] text-sub">{names[m] ?? m} 묶음 결과가 없어 그 비교는 하지 않았습니다</li>
-              ))}
-            </ul>
-          )}
-          {res.evidence && res.evidence.rows.length > 0 && (
-            <div className="mt-4 text-[13px] text-body">
-              <div className="text-sub">우리 실험의 비슷한 결과{res.evidence.same_plan ? ' (같은 학습 계획)' : ''}</div>
-              <ul className="mt-1.5 mb-0 flex list-disc flex-col gap-1 pl-5">
-                {res.evidence.rows.map((r) => (
-                  <li key={`${r.dataset}-${r.budget}`}>
-                    {r.dataset} · {r.budget}개:{' '}
-                    {Object.entries(r.rates)
-                      .map(([k, x]) => `${names[k] ?? k} ${pct(x!.rate)}`)
-                      .join(', ')}
-                  </li>
-                ))}
-              </ul>
-              {(res.evidence.reproduce ?? []).map((m) => (
-                <p key={`${m.set}-${m.seed}`} className="mt-2 mb-0">
-                  같은 학습 계획·같은 시드의 우리 실험({m.experiment}, 시드 {m.seed}) {m.ours}과 비교: 시험 {m.n}번 중{' '}
-                  <b>{m.same_trials}번 결과가 같음</b>
-                  {m.same_trials === m.n ? ' → 우리 실험을 그대로 재현했습니다' : ''}
-                </p>
-              ))}
-            </div>
-          )}
-          {res.note && <p className="mt-3 mb-0 text-[13px] text-warn-ink">{res.note}</p>}
-          <p className="mt-3 mb-0 text-xs text-sub">판정은 코드가 같은 시험 위치끼리 짝지어 계산했습니다. 결과는 이 대화의 기록에 남고, 우리 실험 결과는 바꾸지 않습니다.</p>
-        </div>
-      )}
-    </section>
   )
 }
 
@@ -808,11 +920,13 @@ function EvidencePanel({ docs }: { docs: Evidence[] }) {
 function DataUpload({ disabled, onUploaded }: { disabled: boolean; onUploaded: (name: string) => void }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [intake, setIntake] = useState<Intake | null>(null)
   const onFile = async (f: File | undefined) => {
     if (!f) return
     setMsg(null)
+    setIntake(null)
     if (!f.name.toLowerCase().endsWith('.hdf5')) {
-      setMsg({ ok: false, text: 'robomimic 형식의 .hdf5 파일을 골라 주세요' })
+      setMsg({ ok: false, text: '지원하지 않는 형식입니다. 대안: robomimic 형식의 .hdf5 (low_dim) 파일을 골라 주세요' })
       return
     }
     // 서버는 영문·숫자·_.- 이름만 받는다. 다른 글자는 _로 바꾼다
@@ -822,7 +936,14 @@ function DataUpload({ disabled, onUploaded }: { disabled: boolean; onUploaded: (
       const r = await fetch(`/api/data?name=${encodeURIComponent(name + '.hdf5')}`, { method: 'POST', body: f })
       const j = await r.json()
       if (!r.ok) throw new Error(j?.detail ?? `올리기 실패 ${r.status}`)
-      setMsg({ ok: true, text: `올림: ${j.file_name} (${j.size_mb}MB, 시범 ${j.n_demos}개). 요청을 보내면 이 파일을 분석합니다` })
+      const report = j.support as Intake
+      setIntake(report)
+      const head = `올림: ${j.file_name} (${j.size_mb}MB, 시범 ${j.n_demos}개).`
+      if (!report.supported) {
+        setMsg({ ok: false, text: `${head} 접수 점검에서 막혀 선별할 수 없습니다` })
+        return
+      }
+      setMsg({ ok: true, text: `${head} 접수 점검을 통과했습니다. 요청을 보내면 이 파일을 분석합니다` })
       onUploaded(j.file_name)
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message })
@@ -837,6 +958,17 @@ function DataUpload({ disabled, onUploaded }: { disabled: boolean; onUploaded: (
         <input type="file" accept=".hdf5" className="sr-only" disabled={disabled || busy} onChange={(e) => onFile(e.target.files?.[0])} />
       </label>
       {msg && <span role="status" className={`text-[13px] ${msg.ok ? 'text-ok-ink' : 'text-danger'}`}>{msg.text}</span>}
+      {intake && !intake.supported && (
+        <ul aria-label="접수 점검 결과" className="m-0 flex w-full list-none flex-col gap-2 rounded-md border border-[#e8b4ad] bg-white p-3.5 text-[13px]">
+          {intake.problems.map((p) => (
+            <li key={p.reason}>
+              <div className="text-danger">{p.reason}</div>
+              <div className="text-body">대안: {p.alternative}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {intake?.supported && intake.warnings.map((w) => <p key={w} className="m-0 w-full text-[13px] text-warn-ink">주의: {w}</p>)}
     </div>
   )
 }

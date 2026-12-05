@@ -39,11 +39,16 @@ def _num(x) -> float | None:
         return None
 
 
+def _context(chunk: dict) -> dict:
+    m = chunk.get("metadata") or {}
+    return {"doc": m.get("document_name"), "score": m.get("score"), "content": chunk.get("content", "")}
+
+
 def parse_events(events: list[dict]) -> dict:
     """Dify 흐름 이벤트 목록에서 기록할 값을 뽑는다. 각 이벤트의 _t는 요청 뒤 지난 초."""
     rec = {"status": "no_finish", "answer": "", "contexts": [], "nodes": [], "tools": [], "first_char_s": None,
            "tokens": None, "cost_usd": None, "conversation_id": "", "error": None}
-    chunks = []
+    chunks, searched, merged = [], [], None
     for e in events:
         kind, d = e.get("event"), e.get("data") or {}
         rec["conversation_id"] = rec["conversation_id"] or e.get("conversation_id") or ""
@@ -56,10 +61,11 @@ def parse_events(events: list[dict]) -> dict:
             rec["nodes"].append({"title": d.get("title"), "type": d.get("node_type"), "status": d.get("status"),
                                  "sec": round(d.get("elapsed_time") or 0, 3), "tokens": meta.get("total_tokens"),
                                  "cost_usd": _num(meta.get("total_price")), "model": proc.get("model_name")})
-            if d.get("node_type") == "knowledge-retrieval":
-                for c in out.get("result") or []:
-                    m = c.get("metadata") or {}
-                    rec["contexts"].append({"doc": m.get("document_name"), "score": m.get("score"), "content": c.get("content", "")})
+            # 두 번 검색해 합치는 흐름은 합친 노드의 조각(모델이 받은 근거)을, 이전 흐름은 검색 노드의 결과를 기록한다
+            if d.get("node_id") == "ctx" and "chunks" in out:
+                merged = [_context(c) for c in out["chunks"] or []]
+            elif d.get("node_type") == "knowledge-retrieval":
+                searched += [_context(c) for c in out.get("result") or []]
         elif kind == "agent_log":
             label = d.get("label") or ""
             if label.startswith("CALL ") and d.get("status") == "success":
@@ -75,6 +81,7 @@ def parse_events(events: list[dict]) -> dict:
         elif kind == "error":
             rec["status"], rec["error"] = "error", str(e.get("message"))[:500]
     rec["answer"] = rec["answer"] or "".join(chunks)
+    rec["contexts"] = searched if merged is None else merged
     return rec
 
 

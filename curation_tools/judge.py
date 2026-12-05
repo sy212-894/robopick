@@ -16,6 +16,7 @@ import re
 from pathlib import Path
 
 from curation_tools import evidence as E
+from curation_tools import kit as K
 from curation_tools import train_eval as T
 
 RUN_ID_RE = re.compile(r"^R-[0-9A-Za-z_-]{1,60}$")
@@ -32,8 +33,8 @@ def validate(doc: dict, runs_root: Path) -> dict:
     for k in ("fingerprint", "run_id", "runs"):
         if k not in doc:
             raise ValueError(f"키트 노트북의 결과 파일이 아니다 ({k} 없음)")
-    if doc.get("mode") != "main":
-        raise ValueError("학습 결과 파일이 아니다 (mode가 main이 아님)")
+    if doc.get("mode") not in ("main", "quick", "confirm"):
+        raise ValueError("학습 결과 파일이 아니다 (mode가 main, quick, confirm이 아님)")
     if doc.get("eval_seed") != 12345 or doc.get("policy_seed") != "EVAL_SEED+i":
         raise ValueError("시험 위치·행동 난수가 고정되지 않은 결과라 짝지어 비교할 수 없다")
     if not doc["runs"]:
@@ -44,6 +45,10 @@ def validate(doc: dict, runs_root: Path) -> dict:
     plan = json.loads(plan_path.read_text(encoding="utf-8"))
     if plan["fingerprint"] != doc["fingerprint"]:
         raise ValueError("결과 파일의 계획 지문이 학습 계획과 다르다 (다른 키트의 결과)")
+    if doc["mode"] == "confirm":
+        if not plan.get("confirm"):
+            raise ValueError("이 학습 계획에는 확인 학습이 없다")
+        plan = K.confirm_plan(plan)
     final = str(plan["config"]["num_epochs"])
     for key, r in doc["runs"].items():
         if r.get("set") not in plan["sets"]:
@@ -55,6 +60,8 @@ def validate(doc: dict, runs_root: Path) -> dict:
             # 시험 결과는 성공 1, 실패 0만 (다른 값이 섞이면 성공률이 부풀거나 계산이 깨진다)
             if not isinstance(oc, list) or not all(type(v) is int and v in (0, 1) for v in oc):
                 raise ValueError(f"{key}의 {ep} epoch 시험 결과가 성공 1, 실패 0의 목록이 아니다")
+        if doc["mode"] != "main" and len(r["by_epoch"][final]["outcomes"]) != K.SHORT_N:
+            raise ValueError(f"{key}의 시험 횟수가 {K.SHORT_N}번이 아니다")
     return plan
 
 
@@ -63,19 +70,29 @@ def judge(doc: dict, runs_root: Path) -> dict:
     final = str(plan["config"]["num_epochs"])
     runs = {k: {"set": r["set"], "seed": r["seed"], "outcomes": r["by_epoch"][final]["outcomes"],
                 "success": sum(r["by_epoch"][final]["outcomes"])} for k, r in doc["runs"].items()}
+    if doc["mode"] == "confirm":
+        return _confirm(doc, plan, runs, final)
     roles = _role({r["set"] for r in runs.values()})
     rates = {}
     for role, s in roles.items():
         if s:
-            o = [x for r in runs.values() if r["set"] == s for x in r["outcomes"]]
-            rates[role] = {"set": s, "success": sum(o), "rollouts": len(o), "rate": round(sum(o) / len(o), 4),
-                           "ci95": list(T.wilson(sum(o), len(o))), "seeds": sorted(r["seed"] for r in runs.values() if r["set"] == s)}
+            rates[role] = _rate(runs, s)
     budget = len(plan["sets"][roles["curated"]]) if roles["curated"] else None
     out = {"fingerprint": plan["fingerprint"], "run_id": plan["run_id"], "dataset": plan["dataset"]["name"], "budget": budget,
-           "epoch": int(final), "platform": doc.get("platform"), "kit": doc.get("kit"), "rates": rates}
+           "epoch": int(final), "platform": doc.get("platform"), "kit": doc.get("kit"), "rates": rates, "resources": _resources(doc)}
     if not roles["curated"]:
         raise ValueError("선별 묶음 결과가 없다")
-    if roles["random"] or roles["train"]:
+    if out["resources"] is None:
+        del out["resources"]
+    # 후보를 모두 쓴 계획은 선별한 것이 없으므로 "전체" 결과로만 확인한다
+    everything = "train" in plan["sets"] and budget == len(plan["sets"]["train"])
+    if doc["mode"] == "quick":
+        _quick(out, runs, roles, rates, everything)
+    elif everything:
+        out.update(kind="check", title="결과 확인", all_selected=True,
+                   note="후보 전체를 학습한 결과입니다 (선별 안 함). 학습이 제대로 돌았는지 점검하는 수준입니다")
+        out["rates"] = {"train": rates["curated"]}
+    elif roles["random"] or roles["train"]:
         rep = T.paired_report({"epoch": int(final), "runs": runs})
         n_seeds = len({r["seed"] for r in runs.values()})
         out.update(kind="effect", title="선별 효과 판정", label=rep["label"],
@@ -86,12 +103,74 @@ def judge(doc: dict, runs_root: Path) -> dict:
     else:
         out.update(kind="check", title="결과 확인",
                    note="선별 묶음만 학습한 결과라 선별 효과를 판정하지 않습니다. 학습이 제대로 돌았는지 점검하는 수준입니다")
+    if plan.get("weights"):
+        out["note"] = " ".join(x for x in (out.get("note"), "선별 가중치를 바꿔 고른 결과라 우리 실험의 근거를 붙이지 않습니다 (근거 없음).") if x)
+        out["evidence"] = {"status": "custom_weights", "same_plan": False, "rows": [], "reproduce": []}
+        return out
     ev = E.lookup(plan["dataset"]["name"], budget) if budget else {"status": "no_evidence", "rows": []}
-    same = [r for r in ev["rows"] if _same_selection(plan, _row_plan(r, runs_root))]
+    # 빠른 시험은 시험 수가 달라 우리 실험과 "같은 계획"이라고 하지 않고, 비슷한 실험만 나란히 둔다
+    same = [] if doc["mode"] == "quick" else [r for r in ev["rows"] if _same_selection(plan, _row_plan(r, runs_root))]
     out["evidence"] = {"status": ev["status"], "same_plan": bool(same),
                        "rows": [{k: r.get(k) for k in ("dataset", "budget", "experiment", "rates", "gain_vs_random", "drop_vs_full")}
                                 for r in ev["rows"]],
                        "reproduce": [m for r in same for m in _seed_match(runs, r, runs_root, final)]}
+    return out
+
+
+def _rate(runs: dict, name: str) -> dict:
+    o = [x for r in runs.values() if r["set"] == name for x in r["outcomes"]]
+    return {"set": name, "success": sum(o), "rollouts": len(o), "rate": round(sum(o) / len(o), 4),
+            "ci95": list(T.wilson(sum(o), len(o))), "seeds": sorted(r["seed"] for r in runs.values() if r["set"] == name)}
+
+
+def _resources(doc: dict) -> dict | None:
+    """노트북이 남긴 GPU 메모리와 시간. 숫자와 GPU 이름만 받는다."""
+    r = doc.get("resources")
+    if not isinstance(r, dict) or type(r.get("gpu_memory_peak_mb")) is not int:
+        return None
+    keep = {k: r[k] for k in ("gpu_memory_before_mb", "gpu_memory_peak_mb", "gpu_memory_total_mb", "setup_sec", "run_sec")
+            if type(r.get(k)) is int}
+    return {**keep, "gpu_name": str(r.get("gpu_name") or "")[:60]}
+
+
+def _quick(out: dict, runs: dict, roles: dict, rates: dict, everything: bool) -> None:
+    """빠른 시험: 성공률과 (있으면) 같은 위치끼리 짝지은 차이. 5%p 하락 기준은 말하지 않는다."""
+    differences = []
+    if everything:
+        out["all_selected"] = True
+        out["rates"] = {"train": rates["curated"]}
+    else:
+        for role, label in (("random", "선별 − 무작위"), ("train", "선별 − 전체")):
+            if roles[role]:
+                d = T.paired_diff({"runs": runs}, roles["curated"], roles[role])
+                lo, hi = d["ci95"]
+                differences.append({"label": label, "diff": d["diff"], "ci95": d["ci95"],
+                                    "text": "구분할 수 없음" if lo <= 0 <= hi else "차이 있음"})
+    out.update(kind="quick", title="빠른 시험", differences=differences,
+               note=f"시험이 {K.SHORT_N}번이라 오차가 큽니다. 전체 대비 5%p 하락 기준은 여기서 판정하지 않습니다 (정식 학습이 필요합니다).")
+
+
+def _confirm(doc: dict, plan: dict, runs: dict, final: str) -> dict:
+    """확인 학습: 묶음별 성공률과 신뢰구간만. 차이를 계산하지 않고 우리 실험을 붙이지 않는다."""
+    trained = {r["set"] for r in runs.values()}
+    rates, missing = {}, []
+    for name, ids in plan["sets"].items():
+        label = f"{'전체' if name == 'train' else '선별'} {len(ids)}개"
+        if name in trained:
+            rates[label] = _rate(runs, name)
+        else:
+            missing.append(label)
+    note = "짧게 학습해 돌아가는지 확인한 결과입니다. 선별이 나은지 판정하지 않으며 근거표에 넣지 않습니다."
+    if len(rates) > 1 and max(r["ci95"][0] for r in rates.values()) <= min(r["ci95"][1] for r in rates.values()):
+        note += " 묶음끼리 구분할 수 없음 (신뢰구간이 모두 겹칩니다)."
+    if missing:
+        note += f" 아직 끝나지 않은 묶음: {', '.join(missing)}."
+    out = {"fingerprint": plan["fingerprint"], "run_id": plan["run_id"], "dataset": plan["dataset"]["name"],
+           "budget": None, "epoch": int(final), "platform": doc.get("platform"), "kit": doc.get("kit"), "rates": rates,
+           "kind": "confirm", "title": "확인용, 판정 아님", "note": note,
+           "evidence": {"status": "confirm_run", "same_plan": False, "rows": [], "reproduce": []}}
+    if _resources(doc):
+        out["resources"] = _resources(doc)
     return out
 
 

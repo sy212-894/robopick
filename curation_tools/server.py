@@ -1,4 +1,4 @@
-"""curation-tools MCP 서버: suggest_datasets, analyze_data, recommend_budget, pending_analysis, select_demos, review_selection, build_kit,
+"""curation-tools MCP 서버: check_input, suggest_datasets, analyze_data, recommend_budget, pending_analysis, select_demos, review_selection, build_kit,
 judge_results, train_evaluate, verify_report, log_event를 Dify 같은 MCP 클라이언트에 도구로 제공한다.
 
 - 주소: http://127.0.0.1:8800/mcp (Dify 컨테이너에서는 http://host.docker.internal:8800/mcp)
@@ -26,8 +26,10 @@ from mcp.server.transport_security import TransportSecuritySettings
 from curation_tools import analyze as A
 from curation_tools import check_report as C
 from curation_tools import evidence as E
+from curation_tools import intake as I
 from curation_tools import judge as J
 from curation_tools import kit as K
+from curation_tools import plans as P
 from curation_tools import review as R
 from curation_tools import select_demos as S
 from curation_tools import suggest as SG
@@ -45,6 +47,9 @@ EVENTS_PATH = Path("C:/curation-data/logs/events.jsonl")
 RUN_ID_RE = re.compile(r"^R-[0-9A-Za-z_-]{1,60}$")
 SESSION_ID_RE = re.compile(r"^[0-9A-Za-z_-]{1,80}$")
 MAX_DETAIL = 2000
+# 사람이 개수를 확정하면 Dify의 기록 노드가 log_event(stage="approval", event="approved")에 이 말을 남긴다
+CONFIRM_RE = re.compile(r"개수 확정\s*(\d+)\s*개")
+WEIGHTS_RE = re.compile(r"가중치\s*\[([^\]]*)\]")  # 같은 기록에 남긴 확정 가중치. 없으면 기본값
 
 # DNS 리바인딩 방어는 켜 두고, Dify 컨테이너가 쓰는 host.docker.internal만 허용 목록에 추가 (0단계에서 확인)
 security = TransportSecuritySettings(
@@ -121,6 +126,47 @@ def _traced(tool: str, args: dict, session_id: str | None, fn: Callable[[], dict
     return result
 
 
+def _data_path(dataset: str, file_name: str | None) -> Path:
+    if file_name:
+        return _upload_path(file_name)
+    known = _datasets()
+    if dataset not in known:
+        raise ValueError(f"알 수 없는 dataset: {dataset!r}. 사용 가능: {sorted(known)}")
+    return known[dataset]
+
+
+def _upload_name(path: Path) -> str | None:
+    """올린 파일의 이름이 우리가 실험한 데이터와 같아도 내용이 다르면 그 근거를 빌려 쓰지 못하게 다른 이름을 준다."""
+    name = A.dataset_name(path)
+    reserved = {r["dataset"] for r in E.load()["rows"]} | set(DATASETS) | {d["id"] for d in SG.load_catalog()["datasets"]}
+    if name not in reserved:
+        return None
+    original = _datasets().get(name)
+    if original and original.exists() and A._sha256(original) == A._sha256(path):
+        return None
+    return f"my_{name}"
+
+
+def _intake(path: Path, session_id: str | None) -> dict:
+    """접수 점검을 하고 결과를 기록한다."""
+    report = I.check(path)
+    write_event({"session_id": session_id, "tool": "check_input", "event": "intake", "supported": report["supported"],
+                 "file": path.name, "codes": [p["code"] for p in report["problems"]], "message_md": report["message_md"]})
+    return report
+
+
+@mcp.tool()
+def check_input(dataset: str = "can_mh", file_name: str | None = None, session_id: str | None = None) -> dict[str, Any]:
+    """데이터가 지원 범위인지 분석 전에 점검한다 (로봇 종류, 형식, 필수 항목, 행동 구성, 작업).
+
+    dataset: 데이터셋 이름 (analyze_data와 같다). file_name: 올린 파일 이름 (선택, 주면 dataset 대신).
+    반환: supported(true/false), problems(걸린 것마다 이유와 대안), warnings, info, message_md(사용자에게 그대로 보여줄 안내).
+    """
+    _check_session(session_id)
+    path = _data_path(dataset, file_name)
+    return _traced("check_input", {"dataset": dataset, "file_name": file_name}, session_id, lambda: _intake(path, session_id))
+
+
 @mcp.tool()
 def analyze_data(dataset: str = "can_mh", grid: int = 3, file_name: str | None = None,
                  session_id: str | None = None) -> dict[str, Any]:
@@ -134,23 +180,23 @@ def analyze_data(dataset: str = "can_mh", grid: int = 3, file_name: str | None =
     session_id: 같은 대화의 호출을 묶는 ID (선택). Dify에서는 대화 ID를 넣는다.
     반환: run_id, 조건별 통계, 진단(diagnosis: 위치 편중과 부족한 칸, 수집 계획, 거의 같은 시범 쌍), 추천 개수(recommend).
     시범 목록과 숙련도 라벨은 포함하지 않는다.
+    먼저 접수 점검(check_input)을 한다. 지원하지 않는 데이터면 분석하지 않고 status "unsupported"와 안내(message_md)를 돌려준다.
     """
     _check_session(session_id)
-    if file_name:
-        path = _upload_path(file_name)
-    else:
-        known = _datasets()
-        if dataset not in known:
-            raise ValueError(f"알 수 없는 dataset: {dataset!r}. 사용 가능: {sorted(known)}")
-        path = known[dataset]
+    path = _data_path(dataset, file_name)
     if not 2 <= grid <= 5:
         raise ValueError("grid는 2~5 사이여야 한다")
 
     def work() -> dict:
-        out = A.run(path, out_root=RUNS_ROOT, grid=grid, run_id=_new_run_id("analyze"))
+        report = _intake(path, session_id)
+        if not report["supported"]:
+            return {"status": "unsupported", "run_id": None, "problems": report["problems"], "message_md": report["message_md"]}
+        out = A.run(path, out_root=RUNS_ROOT, grid=grid, run_id=_new_run_id("analyze"),
+                    label=_upload_name(path) if file_name else None)
         summary = json.loads((out / "analysis_summary.json").read_text(encoding="utf-8"))
-        rec = E.recommend(summary["dataset"]["name"])
-        summary["recommend"] = {k: rec[k] for k in ("budget", "basis", "reason")}
+        summary["recommend"] = _recommendation(summary["dataset"]["name"], summary["dataset"].get("n_candidates"))
+        if report["warnings"]:
+            summary["intake_warnings"] = report["warnings"]
         return summary
 
     return _traced("analyze_data", {"dataset": dataset, "grid": grid, "file_name": file_name}, session_id, work)
@@ -190,6 +236,15 @@ def recommend_budget(dataset: str, budget: int | None = None, session_id: str | 
     return _traced("recommend_budget", {"dataset": dataset, "budget": budget}, session_id, work)
 
 
+def _recommendation(name: str, n_candidates: int | None) -> dict:
+    """추천 개수와 이유. 추천이 없고 후보가 기본값보다 적으면 기본값을 후보 수로 적는다."""
+    rec = E.recommend(name)
+    reason = rec["reason"]
+    if not rec["budget"] and n_candidates and n_candidates < E.DEFAULT_BUDGET:
+        reason = reason.replace(f"기본값 {E.DEFAULT_BUDGET}개를 쓰며", f"기본값은 선별 후보 수인 {n_candidates}개이며")
+    return {"budget": rec["budget"], "basis": rec["basis"], "reason": reason}
+
+
 def _ts(e: dict) -> float:
     return dt.datetime.fromisoformat(e["ts"]).timestamp()
 
@@ -200,31 +255,45 @@ def pending_analysis(budget: int = 0, since_ts: float = 0, session_id: str | Non
 
     budget: 사용자가 요청 문장에서 말한 개수 (0이면 말하지 않음).
     since_ts: 이번 차례가 시작된 시각 (유닉스 초). 이전 차례의 분석으로 개수 확인을 다시 묻지 않게 한다.
-    반환: status "pending"(진단, 추천 개수와 이유, 기본 개수, 기본 개수의 근거, 규칙 점검) 또는 "none".
+    반환: status "pending"(진단, 추천 개수와 이유, 기본 개수, 기본 개수의 근거, 규칙 점검, 접수 점검의 주의),
+    "unsupported"(접수 점검에서 막힘, 안내 message_md) 또는 "none".
     """
     _check_session(session_id)
 
     def work() -> dict:
-        last, picked = None, False
+        last, picked, blocked, warnings = None, False, None, []
         if session_id and EVENTS_PATH.exists():
             for line in EVENTS_PATH.read_text(encoding="utf-8").splitlines():
                 e = json.loads(line)
-                if e.get("session_id") != session_id or e.get("event") != "tool_end":
+                if e.get("session_id") != session_id:
+                    continue
+                if e.get("event") == "intake" and _ts(e) >= since_ts - 5:
+                    blocked = None if e["supported"] else e
+                    warnings = e["message_md"].split("\n")[1:] if e["supported"] else []
+                if e.get("event") != "tool_end":
                     continue
                 if e.get("tool") == "analyze_data" and e.get("run_id") and _ts(e) >= since_ts - 5:
-                    last, picked = e["run_id"], False
+                    last, picked, blocked = e["run_id"], False, None
                 elif e.get("tool") == "select_demos" and last:
                     picked = True
+        if blocked:  # 이번 차례의 마지막 점검에서 막혔으면 그 안내를 그대로 보여 준다
+            return {"status": "unsupported", "message_md": blocked["message_md"], "codes": blocked["codes"]}
         if not last or picked:
             return {"status": "none"}
         summary = json.loads((_run_dir(last) / "analysis_summary.json").read_text(encoding="utf-8"))
         name = summary["dataset"]["name"]
-        rec = E.recommend(name)
-        default = budget or rec["budget"] or S.DEFAULT_BUDGET
-        return {"status": "pending", "run_id": last, "dataset": name, "n_candidates": summary["dataset"].get("n_candidates"),
+        n_cand = summary["dataset"].get("n_candidates") or 270
+        rec = _recommendation(name, n_cand)
+        default, note = P.default_budget(name, n_cand, budget)
+        opts = P.options(name, n_cand)
+        write_event({"session_id": session_id, "tool": "pending_analysis", "event": "plans_shown", "run_id": last,
+                     "budgets": [o["budget"] for o in opts], "default": default})
+        return {"status": "pending", "run_id": last, "dataset": name, "n_candidates": n_cand,
                 "split_note": summary["dataset"].get("split_note"), "diagnosis": summary.get("diagnosis"),
-                "recommend": {k: rec[k] for k in ("budget", "basis", "reason")}, "requested": budget or None,
-                "default_budget": default, "lookup": E.lookup(name, default), "rule_check": summary.get("rule_check")}
+                "recommend": rec, "requested": budget or None,
+                "default_budget": default, "default_note": note, "lookup": E.lookup(name, default), "plans": opts,
+                "plans_md": P.options_md(opts), "methods_md": P.methods_md(name, default),
+                "rule_check": summary.get("rule_check"), "intake_warnings": warnings}
 
     return _traced("pending_analysis", {"budget": budget}, session_id, work)
 
@@ -254,14 +323,16 @@ def verify_report(answer: str, session_id: str | None = None) -> str:
 
 @mcp.tool()
 def select_demos(analysis_run_id: str | None = None, budget: int = 0, seed: int = 0,
-                 session_id: str | None = None) -> dict[str, Any]:
+                 session_id: str | None = None, weights: str = "") -> dict[str, Any]:
     """analyze_data 결과를 바탕으로 학습에 쓸 시범을 예산만큼 고르고, 비교용 무작위 기준선을 함께 만든다.
     고른 결과는 필터 키를 넣은 hdf5 복사본으로 저장되어 사용자가 바로 학습에 쓸 수 있다.
 
     analysis_run_id: analyze_data가 돌려준 run_id (선택). 없으면 이 대화의 가장 최근 분석을 쓴다.
     budget: 고를 시범 수 (10~후보 수). 0이면 근거표의 추천 개수 (추천이 없으면 150).
     seed: 무작위 기준선의 난수 시작값.
-    session_id: 같은 대화의 호출을 묶는 ID (선택).
+    session_id: 같은 대화의 호출을 묶는 ID. 이 대화에서 사람이 이 분석의 개수를 확정한 기록이 있어야 실행된다.
+    weights: 품질 신호 가중치 "길이,정지 비율,이동 거리,그리퍼 개폐" (각 0~3 정수, 비어 있으면 1,1,1,1). 사람이 확정한 값과 같아야 한다.
+             기본값과 비율이 다르면 그 선별은 학습 실험 근거가 없다.
     반환: run_id, 조건별 배분(planned/selected/shortage), 묶음별 시범 수·총 프레임, 규칙 검사 결과(checks.verdict가 pass인지 확인),
     학습용 필터 키 이름. 시범 ID 목록과 숙련도 라벨은 포함하지 않는다.
     """
@@ -279,19 +350,89 @@ def select_demos(analysis_run_id: str | None = None, budget: int = 0, seed: int 
     # 개수 확인 카드는 추천 개수를 기본값으로 넣는다. 그대로 확정하면 요청이 아니라 추천으로 표기한다
     basis = "추천 (근거표)" if budget and budget == rec["budget"] else "요청"
     if not budget:
-        budget, basis = (rec["budget"], "추천 (근거표)") if rec["budget"] else (S.DEFAULT_BUDGET, "기본값 (근거 없음)")
+        budget, basis = (rec["budget"], "추천 (근거표)") if rec["budget"] else (min(S.DEFAULT_BUDGET, n_cand), "기본값 (근거 없음)")
     if not 10 <= budget <= n_cand:
         raise ValueError(f"고를 개수는 10~{n_cand} 사이여야 합니다 (입력 {budget}개, 선별 후보 {n_cand}개)")
+    everything = budget == n_cand
+    chosen = S.DEFAULT_WEIGHTS if everything else S.parse_weights(weights)  # 전부 쓰면 가중치는 결과에 영향이 없다
+    _require_confirmation(session_id, analysis_run_id, budget, None if everything else chosen)
+    custom = chosen != S.DEFAULT_WEIGHTS
+    if everything:
+        basis = "전체 (선별 안 함)"
+    elif custom:
+        basis = "가중치 변경 (근거 없음)"
 
     def work() -> dict:
-        out = S.run(analysis_path, out_root=RUNS_ROOT, budget=budget, seed=seed, run_id=_new_run_id("select"))
+        out = S.run(analysis_path, out_root=RUNS_ROOT, budget=budget, seed=seed, run_id=_new_run_id("select"), weights=chosen)
         res = json.loads((out / "selection_summary.json").read_text(encoding="utf-8"))
         res["budget_basis"] = basis
-        res["evidence"] = E.lookup(name, budget)
+        res["all_selected"] = everything
+        if everything or custom:
+            res["evidence"] = {"status": "all" if everything else "custom_weights", "budget": budget, "rows": []}
+        else:
+            res["evidence"] = E.lookup(name, budget)
         return res
 
-    args = {"analysis_run_id": analysis_run_id, "budget": budget, "seed": seed}
+    args = {"analysis_run_id": analysis_run_id, "budget": budget, "seed": seed, "weights": list(chosen)}
     return _traced("select_demos", args, session_id, work)
+
+
+def _events(session_id: str) -> list[dict]:
+    if not EVENTS_PATH.exists():
+        return []
+    rows = (json.loads(line) for line in EVENTS_PATH.read_text(encoding="utf-8").splitlines())
+    return [e for e in rows if e.get("session_id") == session_id]
+
+
+def _confirmed_weights(detail: str) -> tuple[int, ...] | None:
+    found = WEIGHTS_RE.search(detail)
+    try:
+        return S.parse_weights(found.group(1) if found else "")
+    except ValueError:
+        return None
+
+
+def _require_not_stopped(session_id: str | None, tool: str, run_id: str | None) -> None:
+    """사용자가 중지한 뒤 새 확정이 없으면 선별과 키트를 시작하지 않는다. Dify의 중지가 실패해도 막는 두 번째 층."""
+    stopped = False
+    for e in (_events(session_id) if session_id else []):
+        if e.get("tool") == "web" and e.get("event") == "stopped":
+            stopped = True
+        elif e.get("event") == "agent_log" and e.get("stage") == "approval" and e.get("agent_event") == "approved":
+            stopped = False
+    if not stopped:
+        return
+    why = "사용자가 실행을 중지했습니다"
+    write_event({"session_id": session_id, "tool": tool, "event": "gate_refused", "run_id": run_id, "reason": why})
+    raise ValueError(f"{why}. 다시 요청해 개수를 확정한 뒤에만 진행합니다")
+
+
+def _require_confirmation(session_id: str | None, analysis_run_id: str, budget: int,
+                          weights: tuple[int, ...] | None) -> None:
+    """이 대화에서 사람이 이 분석에 대해 마지막으로 남긴 답이 "이 개수·가중치로 확정"일 때만 통과한다 (C5).
+    weights가 None이면 가중치는 보지 않는다 (전부 쓰는 경우)."""
+    _require_not_stopped(session_id, "select_demos", analysis_run_id)
+    marks = [e for e in (_events(session_id) if session_id else [])
+             if e.get("event") == "agent_log" and e.get("stage") == "approval" and e.get("run_id") == analysis_run_id]
+    last = marks[-1] if marks else None
+    found = CONFIRM_RE.search(last.get("detail", "")) if last and last.get("agent_event") == "approved" else None
+    agreed = _confirmed_weights(last.get("detail", "")) if found else None
+    if found and int(found.group(1)) == budget and (weights is None or agreed == weights):
+        return
+    if not session_id:
+        why = "대화 ID가 없어 사람의 확정 기록을 확인할 수 없습니다"
+    elif found and int(found.group(1)) != budget:
+        why = f"사람이 확정한 개수는 {found.group(1)}개인데 {budget}개를 요청했습니다"
+    elif found:
+        said = S.weights_text(agreed) if agreed else "읽을 수 없는 값"
+        why = f"사람이 확정한 가중치({said})와 요청한 가중치({S.weights_text(weights)})가 다릅니다"
+    elif last:
+        why = "사람이 확정하지 않았거나 취소했습니다"
+    else:
+        why = "이 분석에 대한 사람의 개수 확정 기록이 없습니다"
+    write_event({"session_id": session_id, "tool": "select_demos", "event": "gate_refused",
+                 "run_id": analysis_run_id, "budget": budget, "reason": why})
+    raise ValueError(f"{why}. 확인 화면에서 개수와 가중치를 확정한 뒤에만 선별합니다")
 
 
 def _latest_tool_run(session_id: str, tool: str) -> str | None:
@@ -401,15 +542,20 @@ def build_kit(run_id: str | None = None, session_id: str | None = None) -> dict[
     """검수를 통과한 선별 결과로 학습 키트를 만든다. 사용자가 자기 환경(Colab, Kaggle, 리눅스 서버)에서 학습한다.
 
     run_id: 선별 결과의 run_id (선택). 없으면 이 대화에서 검수 pass를 받은 최근 선별.
-    반환: 키트 파일 목록(고른 데이터 파일, 학습 설정, 노트북 2종 "선별 데이터로 학습"·"선별·무작위·전체 비교 학습", 사용법),
+            이 대화에서 선별하고 검수 pass를 받은 결과만 키트로 만든다.
+    반환: 키트 파일 목록(고른 데이터 파일, 학습 설정, 노트북 "선별 데이터로 학습"·"선별·무작위·전체 비교 학습"·"빠른 시험"·"확인 학습", 사용법),
     내려받기 주소, 묶음 하나의 예상 학습 시간. 학습 계획이 없으면 먼저 만든다.
     """
     _check_session(session_id)
 
     def work() -> dict:
-        target = run_id or (session_id and _latest_in_session(session_id, "review", "reviewed_run_id", "pass"))
-        if not target:
-            return {"status": "no_target", "detail": "이 대화에 검수를 통과한 선별 결과가 없다"}
+        events = _events(session_id) if session_id else []
+        made = {e.get("run_id") for e in events if e.get("tool") == "select_demos" and e.get("event") == "tool_end"}
+        passed = [e.get("reviewed_run_id") for e in events if e.get("event") == "review" and e.get("verdict") == "pass"
+                  and e.get("reviewed_run_id") in made]
+        target = run_id or (passed[-1] if passed else None)
+        if not target or target not in passed:
+            return {"status": "no_target", "detail": "이 대화에서 확정하고 선별해 검수를 통과한 결과가 없다"}
         run_dir = _run_dir(target)
         if not (run_dir / "plan" / "plan.json").exists():
             out = T.prepare(run_dir, RUNS_ROOT)
@@ -420,6 +566,7 @@ def build_kit(run_id: str | None = None, session_id: str | None = None) -> dict[
                      "fingerprint": kit["fingerprint"]})
         return {"status": "ok", **kit, "download": f"/api/kit/{target}/<파일 이름>"}
 
+    _require_not_stopped(session_id, "build_kit", run_id)
     return _traced("build_kit", {"run_id": run_id}, session_id, work)
 
 
@@ -429,7 +576,8 @@ def judge_results(file_name: str | None = None, session_id: str | None = None) -
 
     file_name: 웹에서 올린 결과 파일 이름 (선택). 없으면 이 대화에서 가장 최근에 판정한 결과를 돌려준다.
     반환: kind "effect"(선별·무작위·전체를 학습한 결과 → 선별 효과 판정: 무작위보다 나은지, 전체 대비 하락 5%p 이내인지)
-    또는 kind "check"(선별만 학습 → 결과 확인: 성공률과 근거표의 비슷한 실험, 판정하지 않음), 묶음별 성공률.
+    또는 kind "check"(선별만 학습 → 결과 확인: 성공률과 근거표의 비슷한 실험, 판정하지 않음),
+    kind "quick"(빠른 시험: 30번 시험, 5%p 하락 판정 안 함), kind "confirm"(확인 학습: 확인용, 판정 아님), 묶음별 성공률.
     """
     _check_session(session_id)
 

@@ -119,7 +119,22 @@ export async function postJSON<T>(path: string, body: unknown): Promise<T> {
   return j as T
 }
 
+export const postStop = (task_id: string, conversation_id: string) => postJSON<{ ok: boolean }>('/api/stop', { task_id, conversation_id })
 export const getHealth = () => getJSON<Health>('/api/health')
+// 지원 범위 (접수 점검과 같은 파일)와 올린 파일의 점검 결과
+export type Support = { format: string; groups: { key: 'yes' | 'partial' | 'no' | 'unknown'; title: string; rows: { item: string; detail: string }[] }[] }
+export type Difference = { label: string; diff: number; ci95: [number, number]; text: string }
+export type Resources = { gpu_name: string; gpu_memory_peak_mb: number }
+export type Preview = { budget: number; custom: boolean; changed: number; weights: number[] }
+export async function postPreview(body: { conversation_id: string; run_id: string; budget: number; weights: string }): Promise<Preview> {
+  const r = await fetch('/api/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const j = await r.json()
+  if (!r.ok) throw new Error(j?.detail ?? `미리 보기 실패 ${r.status}`)
+  return j as Preview
+}
+
+export type Intake = { supported: boolean; problems: { code: string; reason: string; alternative: string }[]; warnings: string[] }
+export const getSupport = () => getJSON<Support>('/api/support')
 export const getOverview = () => getJSON<Overview>('/api/overview')
 export const getResults = () => getJSON<Results>('/api/results')
 export const getRuns = () => getJSON<{ runs: RunRow[] }>('/api/runs')
@@ -129,13 +144,16 @@ export const postCheck = (sid: string) => postJSON<CheckResult>(`/api/check/${si
 export const getDoc =(file: string) => getJSON<Doc>(`/api/docs/${encodeURIComponent(file)}`)
 
 
-// 학습 결과 판정 (MVP 14). 사용자가 학습 키트로 학습한 결과 파일(results_main_<지문>.json)을 올리면 판정한다
+// 학습 결과 판정 (MVP 14). 사용자가 학습 키트로 학습한 결과 파일(results_main·quick·confirm_<지문>.json)을 올리면 판정한다
 export type Rate = { set: string; success: number; rollouts: number; rate: number; ci95: [number, number]; seeds?: number[] }
 export type Judgement = {
-  kind: 'effect' | 'check'
+  kind: 'effect' | 'check' | 'quick' | 'confirm'
   title: string
   dataset: string
-  budget: number
+  budget: number | null
+  differences?: Difference[]
+  resources?: Resources
+  all_selected?: boolean
   epoch: number
   platform?: string | null
   rates: Partial<Record<'curated' | 'random' | 'train', Rate>>

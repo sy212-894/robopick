@@ -98,3 +98,23 @@ def test_holdout_is_separate_and_grounded():
             source |= _numbers(text.split(f"## {e['section']}\n", 1)[1].split("\n## ", 1)[0])
         if x["answerable"]:
             assert not _numbers(x["reference"]) - source, (x["id"], _numbers(x["reference"]) - source)
+
+
+@pytest.mark.skipif(not KNOWLEDGE.is_dir(), reason="지식베이스 원문 폴더가 없다")
+def test_holdout2_is_new_and_grounded():
+    """2차 수정 전에 정한 질문(holdout2.jsonl): 앞의 두 묶음과 겹치지 않고, 근거 절이 있고, 정답 숫자는 근거에 있다."""
+    def load(name):
+        return [json.loads(x) for x in (REPO / "eval" / name).read_text(encoding="utf-8").splitlines() if x.strip()]
+
+    hold = load("holdout2.jsonl")
+    assert len(hold) == 18 and len({x["id"] for x in hold}) == 18
+    assert not {x["question"] for x in hold} & {x["question"] for x in load("questions.jsonl") + load("holdout.jsonl")}
+    for x in hold:
+        source = set()
+        for e in x["evidence"]:
+            text = (KNOWLEDGE / e["doc"]).read_text(encoding="utf-8-sig")
+            assert f"## {e['section']}\n" in text, (x["id"], e["section"])
+            source |= _numbers(text.split(f"## {e['section']}\n", 1)[1].split("\n## ", 1)[0])
+        if x["answerable"]:
+            assert len({e["doc"] for e in x["evidence"]}) >= 2, x["id"]
+            assert not _numbers(x["reference"]) - source, (x["id"], _numbers(x["reference"]) - source)

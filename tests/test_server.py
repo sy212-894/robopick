@@ -10,6 +10,7 @@ import pytest
 from mcp.shared.memory import create_connected_server_and_client_session
 
 from curation_tools import server as srv
+from helpers import confirm
 
 DATA = Path(os.environ.get("CURATION_DATA", "C:/curation-data/raw/can_mh_low_dim.hdf5"))
 pytestmark = [pytest.mark.skipif(not DATA.exists(), reason="데이터 파일 없음"), pytest.mark.anyio]
@@ -41,7 +42,7 @@ def events(tmp_path):
 async def test_tools_listed():
     async with create_connected_server_and_client_session(srv.mcp._mcp_server) as s:
         names = {t.name for t in (await s.list_tools()).tools}
-    assert names == {"suggest_datasets", "analyze_data", "recommend_budget", "pending_analysis", "select_demos", "review_selection", "build_kit", "judge_results",
+    assert names == {"check_input", "suggest_datasets", "analyze_data", "recommend_budget", "pending_analysis", "select_demos", "review_selection", "build_kit", "judge_results",
                      "train_evaluate", "verify_report", "log_event"}
 
 
@@ -52,6 +53,7 @@ async def test_analyze_then_select(isolated):
         # 분석에 진단과 추천 개수가 붙는다 (Can: 근거표 추천 135개)
         assert a["recommend"]["budget"] == 135 and a["diagnosis"]["coverage"]["low_cells"]
         # 개수를 주지 않으면 추천 개수로, 분석 ID를 주지 않으면 이 대화의 최근 분석으로 고른다
+        await confirm(s, "conv-1", 135)
         res, sel = await call(s, "select_demos", {"session_id": "conv-1"})
         assert not res.isError
     assert sel["checks"]["verdict"] == "pass"
@@ -61,9 +63,11 @@ async def test_analyze_then_select(isolated):
     text = json.dumps(a) + json.dumps(sel)
     assert "demo_" not in text and "better" not in text and "worse" not in text
     ev = events(isolated)
-    assert [e["event"] for e in ev] == ["tool_start", "tool_end", "tool_start", "tool_end"]
+    # 분석은 접수 점검(intake)을 먼저 하고 기록한다
+    own = [e for e in ev if e["tool"] in ("analyze_data", "select_demos", "check_input")]
+    assert [e["event"] for e in own] == ["tool_start", "intake", "tool_end", "tool_start", "tool_end"]
     assert all(e["session_id"] == "conv-1" for e in ev)
-    assert ev[3]["run_id"] == sel["run_id"]
+    assert own[4]["run_id"] == sel["run_id"]
 
 
 @pytest.mark.parametrize("args", [
@@ -100,6 +104,7 @@ async def test_review_selection(isolated):
         _, none = await call(s, "review_selection", {"session_id": "conv-r"})
         assert none["verdict"] == "none"
         _, a = await call(s, "analyze_data", {"session_id": "conv-r"})
+        await confirm(s, "conv-r", 150, a["run_id"])
         _, sel = await call(s, "select_demos", {"analysis_run_id": a["run_id"], "budget": 150, "session_id": "conv-r"})
         _, rv = await call(s, "review_selection", {"session_id": "conv-r"})
         assert rv["verdict"] == "pass" and rv["run_id"] == sel["run_id"] and rv["issues"] == []
@@ -157,6 +162,7 @@ async def test_pending_analysis(isolated):
         assert p100["default_budget"] == 100 and p100["lookup"]["status"] == "not_tested"
         _, later = await call(s, "pending_analysis", {"since_ts": time.time() + 60, "session_id": "p"})
         assert later["status"] == "none"              # 다음 차례에는 이전 분석으로 묻지 않는다
+        await confirm(s, "p", 135)
         await call(s, "select_demos", {"budget": 135, "session_id": "p"})
         _, done = await call(s, "pending_analysis", {"since_ts": t0, "session_id": "p"})
         assert done["status"] == "none"               # 이미 골랐다

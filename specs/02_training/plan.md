@@ -29,3 +29,4 @@
 - robomimic 등록값(Square MH 500 step)과 다른 400 step으로 시험해 온 것을 확인했다
 - 파일럿 모델 10개를 최대 500 step으로 다시 시험한다 (kaggle/08_square_horizon_check.ipynb, GPU 예상 약 1.5시간)
 - 규칙과 B1의 시험 길이(500 step)는 결과를 보기 전에 judgement_rules.md에 적었다
+- 2026-12-05: Kaggle 백그라운드 실행이 계속 대기해 취소했다. 진단 결과는 아직 없다

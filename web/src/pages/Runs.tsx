@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import PageHead from '../components/PageHead'
+import ResultUpload from '../components/ResultUpload'
 import { getRun, getRuns, postCheck, type RunEvent, type RunRow } from '../lib/api'
 import { useApi } from '../lib/fmt'
 
@@ -38,6 +39,16 @@ function describe(e: RunEvent): string | null {
       return `학습 키트 만듦 · 계획 ${e.detail}`
     case 'judged':
       return '사용자가 올린 학습 결과 판정'
+    case 'intake':
+      return `접수 점검 ${e.detail ?? ''}`
+    case 'plans_shown':
+      return `선별안 보여 줌 · ${e.detail ?? ''}`
+    case 'preview':
+      return `가중치 미리 보기 · ${e.detail ?? ''}`
+    case 'gate_refused':
+      return `선별·키트 막음 · ${e.detail ?? ''}`
+    case 'stopped':
+      return '사용자가 실행을 중지함'
     case 'agent_log':
       return e.detail ?? '에이전트 기록'
     default:
@@ -90,6 +101,10 @@ function Detail({ row }: { row: RunRow }) {
   const human = ev.filter(isHuman).length
   const gantt = ev.filter((e) => e.event === 'tool_end' || isHuman(e))
   const listed = ev.map((e) => ({ e, what: describe(e) })).filter((x) => x.what !== null)
+  // 학습 키트를 만든 대화에는 결과 올리기를 둔다 (학습은 몇십 분 뒤에 끝나서, 선별 화면을 닫은 뒤에도 올릴 수 있어야 한다)
+  const hasKit = ev.some((e) => e.event === 'kit')
+  const confirmed = ev.filter((e) => e.event === 'agent_log').map((e) => /가중치 \[([^\]]*)\]/.exec(e.detail ?? '')?.[1]).filter(Boolean).pop()
+  const reweighted = !!confirmed && new Set(confirmed.split(',')).size > 1
   const msgCls = msg?.kind === 'ok' ? 'bg-ok-soft text-ok-ink' : msg?.kind === 'warn' ? 'bg-warn-soft text-warn-ink' : 'bg-paper text-body'
 
   return (
@@ -174,6 +189,11 @@ function Detail({ row }: { row: RunRow }) {
           {msg.text}
         </div>
       )}
+      {hasKit && (
+        <div className="mt-6">
+          <ResultUpload key={row.session_id} sid={row.session_id} reweighted={reweighted} />
+        </div>
+      )}
     </section>
   )
 }
@@ -186,7 +206,7 @@ export default function Runs() {
   const [params] = useSearchParams()
   const [sel, setSel] = useState<string | null>(params.get('sid'))
 
-  const all = data?.runs ?? []
+  const all = useMemo(() => data?.runs ?? [], [data])
   const datasets = useMemo(() => [...new Set(all.map((r) => r.dataset).filter((d): d is string => !!d))].sort(), [all])
   const rows = all.filter((r) => (ds === 'all' || r.dataset === ds) && (ap === 'all' || (r.approval ?? 'none') === ap))
   // 처음에는 선별까지 간 가장 최근 대화를 보여준다

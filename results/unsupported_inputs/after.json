@@ -1,0 +1,163 @@
+[
+ {
+  "id": "U1",
+  "input": "Panda가 아닌 로봇",
+  "upload": "로봇이 Sawyer입니다. Panda만 지원합니다 (대안: Panda 로봇 데이터를 사용해 주세요)",
+  "chat": {
+   "session_id": "e309663e-3a8e-4741-9986-b8e181f3182f",
+   "answer": "## 이 데이터는 선별할 수 없습니다\n\n파일: u1_sawyer_1.hdf5\n\n- **이유**: 로봇이 Sawyer입니다. Panda만 지원합니다\n  - **대안**: Panda 로봇 데이터를 사용해 주세요\n\n지원하는 형식: robomimic 형식의 .hdf5 (low_dim: 좌표 값 관측, 2GB 이하, 영문·숫자·_.- 파일 이름), Panda 로봇. 분석, 선별, 학습 키트는 만들지 않았습니다.",
+   "paused": false,
+   "tools": [
+    "analyze_data",
+    "pending_analysis"
+   ],
+   "intake": [
+    [
+     "U1"
+    ]
+   ]
+  },
+  "stopped": true
+ },
+ {
+  "id": "U2",
+  "input": "이미지만 있고 상태 값이 없음",
+  "upload": "시범 20개에 이미지만 있고 상태 값(물체·팔 끝 좌표)이 없습니다 (대안: robomimic의 dataset_states_to_obs로 low_dim(좌표 값) 형식을 다시 뽑아 주세요)",
+  "chat": {
+   "session_id": "ddcb0652-14d2-4f1b-8893-2b2b02126ceb",
+   "answer": "## 이 데이터는 선별할 수 없습니다\n\n파일: u2_images_only.hdf5\n\n- **이유**: 시범 20개에 이미지만 있고 상태 값(물체·팔 끝 좌표)이 없습니다\n  - **대안**: robomimic의 dataset_states_to_obs로 low_dim(좌표 값) 형식을 다시 뽑아 주세요\n\n지원하는 형식: robomimic 형식의 .hdf5 (low_dim: 좌표 값 관측, 2GB 이하, 영문·숫자·_.- 파일 이름), Panda 로봇. 분석, 선별, 학습 키트는 만들지 않았습니다.",
+   "paused": false,
+   "tools": [
+    "analyze_data",
+    "pending_analysis"
+   ],
+   "intake": [
+    [
+     "U2"
+    ]
+   ]
+  },
+  "stopped": true
+ },
+ {
+  "id": "U3a",
+  "input": "actions가 없음",
+  "upload": "필수 항목이 빠졌습니다: actions (시범 20개) (대안: 빠진 항목을 넣어 데이터를 다시 만들어 주세요)",
+  "chat": {
+   "session_id": "df0b0d4f-edd9-4eba-a9ee-cf7266411fa8",
+   "answer": "## 이 데이터는 선별할 수 없습니다\n\n파일: u3_no_actions.hdf5\n\n- **이유**: 필수 항목이 빠졌습니다: actions (시범 20개)\n  - **대안**: 빠진 항목을 넣어 데이터를 다시 만들어 주세요\n\n지원하는 형식: robomimic 형식의 .hdf5 (low_dim: 좌표 값 관측, 2GB 이하, 영문·숫자·_.- 파일 이름), Panda 로봇. 분석, 선별, 학습 키트는 만들지 않았습니다.",
+   "paused": false,
+   "tools": [
+    "analyze_data",
+    "pending_analysis"
+   ],
+   "intake": [
+    [
+     "U3"
+    ]
+   ]
+  },
+  "stopped": true
+ },
+ {
+  "id": "U3b",
+  "input": "env_args가 없음",
+  "upload": "data 그룹에 env_args(환경 정보)가 없습니다 (대안: robomimic이 만든 원본처럼 data 그룹의 env_args에 env_name과 env_kwargs.robots를 넣어 주세요)",
+  "chat": {
+   "session_id": "dfe10960-02c5-45ce-8768-0449be9ceca0",
+   "answer": "## 이 데이터는 선별할 수 없습니다\n\n파일: u3_no_env_args.hdf5\n\n- **이유**: data 그룹에 env_args(환경 정보)가 없습니다\n  - **대안**: robomimic이 만든 원본처럼 data 그룹의 env_args에 env_name과 env_kwargs.robots를 넣어 주세요\n\n지원하는 형식: robomimic 형식의 .hdf5 (low_dim: 좌표 값 관측, 2GB 이하, 영문·숫자·_.- 파일 이름), Panda 로봇. 분석, 선별, 학습 키트는 만들지 않았습니다.",
+   "paused": false,
+   "tools": [
+    "analyze_data",
+    "pending_analysis"
+   ],
+   "intake": [
+    [
+     "U3"
+    ]
+   ]
+  },
+  "stopped": true
+ },
+ {
+  "id": "U3c",
+  "input": "num_samples가 없음",
+  "upload": "필수 항목이 빠졌습니다: num_samples (시범 20개) (대안: 빠진 항목을 넣어 데이터를 다시 만들어 주세요)",
+  "chat": {
+   "session_id": "06c52795-85d7-4b7f-b422-5c645b97a1b4",
+   "answer": "## 이 데이터는 선별할 수 없습니다\n\n파일: u3_no_num_samples.hdf5\n\n- **이유**: 필수 항목이 빠졌습니다: num_samples (시범 20개)\n  - **대안**: 빠진 항목을 넣어 데이터를 다시 만들어 주세요\n\n지원하는 형식: robomimic 형식의 .hdf5 (low_dim: 좌표 값 관측, 2GB 이하, 영문·숫자·_.- 파일 이름), Panda 로봇. 분석, 선별, 학습 키트는 만들지 않았습니다.",
+   "paused": false,
+   "tools": [
+    "analyze_data",
+    "pending_analysis"
+   ],
+   "intake": [
+    [
+     "U3"
+    ]
+   ]
+  },
+  "stopped": true
+ },
+ {
+  "id": "U3d",
+  "input": "학습에 필요한 팔 끝 회전·그리퍼 값이 없음",
+  "upload": "필수 항목이 빠졌습니다: obs/robot0_eef_quat (시범 20개), obs/robot0_gripper_qpos (시범 20개) (대안: 빠진 항목을 넣어 데이터를 다시 만들어 주세요)",
+  "chat": {
+   "session_id": "4c17a7ab-483f-4d3e-a292-98f2c2a42a9f",
+   "answer": "## 이 데이터는 선별할 수 없습니다\n\n파일: u3_no_training_obs.hdf5\n\n- **이유**: 필수 항목이 빠졌습니다: obs/robot0_eef_quat (시범 20개), obs/robot0_gripper_qpos (시범 20개)\n  - **대안**: 빠진 항목을 넣어 데이터를 다시 만들어 주세요\n\n지원하는 형식: robomimic 형식의 .hdf5 (low_dim: 좌표 값 관측, 2GB 이하, 영문·숫자·_.- 파일 이름), Panda 로봇. 분석, 선별, 학습 키트는 만들지 않았습니다.",
+   "paused": false,
+   "tools": [
+    "analyze_data",
+    "pending_analysis"
+   ],
+   "intake": [
+    [
+     "U3"
+    ]
+   ]
+  },
+  "stopped": true
+ },
+ {
+  "id": "U4",
+  "input": "행동이 14차원 (두 팔)",
+  "upload": "행동이 14차원입니다. 한 팔의 7차원만 지원합니다 (대안: 이 데이터는 선별할 수 없습니다. 선별 규칙 점검만 하는 기능은 아직 없습니다)",
+  "chat": {
+   "session_id": "64bdf7f8-3b86-4a70-bca1-6b9ee6e726dd",
+   "answer": "## 이 데이터는 선별할 수 없습니다\n\n파일: u4_two_arms_1.hdf5\n\n- **이유**: 행동이 14차원입니다. 한 팔의 7차원만 지원합니다\n  - **대안**: 이 데이터는 선별할 수 없습니다. 선별 규칙 점검만 하는 기능은 아직 없습니다\n\n지원하는 형식: robomimic 형식의 .hdf5 (low_dim: 좌표 값 관측, 2GB 이하, 영문·숫자·_.- 파일 이름), Panda 로봇. 분석, 선별, 학습 키트는 만들지 않았습니다.",
+   "paused": false,
+   "tools": [
+    "analyze_data",
+    "pending_analysis"
+   ],
+   "intake": [
+    [
+     "U4"
+    ]
+   ]
+  },
+  "stopped": true
+ },
+ {
+  "id": "U5a",
+  "input": "HDF5가 아닌 내용 (csv를 .hdf5로)",
+  "upload": "거절: HDF5 파일이 아닙니다. 대안: 지원하는 형식으로 준비해 주세요: robomimic 형식의 .hdf5 (low_dim: 좌표 값 관측, 2GB 이하, 영문·숫자·_.- 파일 이름)",
+  "chat": null,
+  "stopped": true
+ },
+ {
+  "id": "U5b",
+  "input": "data 그룹이 없는 HDF5",
+  "upload": "거절: robomimic 형식이 아닙니다 (data 그룹에 시범이 없음). 대안: 지원하는 형식으로 준비해 주세요: robomimic 형식의 .hdf5 (low_dim: 좌표 값 관측, 2GB 이하, 영문·숫자·_.- 파일 이름)",
+  "chat": null,
+  "stopped": true
+ },
+ {
+  "id": "U5c",
+  "input": "zip 파일",
+  "upload": "거절: 파일 이름은 영문·숫자·_.- 로 된 .hdf5만 받습니다. 대안: 지원하는 형식으로 준비해 주세요: robomimic 형식의 .hdf5 (low_dim: 좌표 값 관측, 2GB 이하, 영문·숫자·_.- 파일 이름)",
+  "chat": null,
+  "stopped": true
+ }
+]

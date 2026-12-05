@@ -5,8 +5,10 @@
 
 API
   GET  /api/health                 Dify(키 확인 포함)·도구 서버 연결 상태
+  GET  /api/support                지원 범위 (첫 화면의 표, 접수 점검과 같은 파일)
   POST /api/chat                   {query, conversation_id?} → Dify 이벤트 실시간 흐름 (SSE)
   POST /api/approve                {form_token, action, workflow_run_id, conversation_id, inputs?} → 이어지는 흐름 + final_message
+  POST /api/stop                   {task_id, conversation_id} → 중지를 기록하고 Dify 실행을 멈춘다
   GET  /api/message/{대화ID}        마지막 메시지 (답변, 사용량, 근거 문서)
   GET  /api/runs                   실행 기록 목록 (events.jsonl, 대화별 요약)
   GET  /api/runs/{대화ID}           대화의 이벤트 (?download=1이면 원본 JSON 파일로)
@@ -15,8 +17,9 @@ API
   GET  /api/overview               소개 페이지 데이터 (산점도, 품질 신호, 구성)
   GET  /api/docs, /api/docs/{파일}   근거 문서 목록, 원문 링크와 전체 내용
   GET  /api/kit/{실행ID}/{파일}       학습 키트 파일 내려받기 (노트북 2종, 학습 설정, 사용법, 고른 데이터 파일)
+  POST /api/preview                 {conversation_id, run_id, budget, weights} → 기본 가중치와 비교해 바뀌는 시범 수 (저장 안 함)
   POST /api/results/{대화ID}         학습 결과 파일(JSON 본문)을 올려 판정 (선별 효과 판정 또는 결과 확인)
-  POST /api/data?name=<파일>.hdf5     사용자 시범 데이터 올리기 (robomimic hdf5, 2GB 이하) → 도구가 쓸 파일 이름
+  POST /api/data?name=<파일>.hdf5     사용자 시범 데이터 올리기 (robomimic hdf5, 2GB 이하) → 도구가 쓸 파일 이름과 접수 점검 결과
 """
 from __future__ import annotations
 
@@ -32,7 +35,8 @@ from starlette.responses import FileResponse, JSONResponse, Response, StreamingR
 from starlette.routing import Route
 from starlette.staticfiles import StaticFiles
 
-from curation_tools import judge
+from curation_tools import intake, judge
+from curation_tools import select_demos
 from webapi import data, dify
 from webapi.config import Settings, load
 
@@ -97,7 +101,7 @@ async def chat(request: Request):
 
 
 async def _with_evidence(stream):
-    """Dify 흐름을 그대로 넘기면서, 근거 검색 노드가 끝나면 화면용 evidence 이벤트를 하나 더 보낸다."""
+    """Dify 흐름을 그대로 넘기면서, 근거를 합치는 노드가 끝나면 화면용 evidence 이벤트를 하나 더 보낸다."""
     async for ev in stream:
         yield ev
         try:
@@ -105,8 +109,10 @@ async def _with_evidence(stream):
         except (ValueError, UnicodeDecodeError):
             continue
         d = e.get("data") or {}
-        if e.get("event") == "node_finished" and d.get("node_type") == "knowledge-retrieval":
-            yield dify.sse({"event": "evidence", "docs": data.evidence(d.get("outputs") or {}, settings.kb_dir)})
+        out = d.get("outputs") or {}
+        # 검색을 두 번 하므로, 합치는 노드("근거 정리")가 모델에 넘긴 조각을 화면에 보여준다
+        if e.get("event") == "node_finished" and d.get("node_id") == "ctx" and "chunks" in out:
+            yield dify.sse({"event": "evidence", "docs": data.evidence({"result": out["chunks"]}, settings.kb_dir)})
 
 
 async def approve(request: Request):
@@ -121,6 +127,21 @@ async def approve(request: Request):
     stream = dify.approve_stream(settings.dify_api_base, settings.dify_api_key, b["form_token"], b["action"],
                                  b["workflow_run_id"], b.get("conversation_id") or "", inputs)
     return StreamingResponse(stream, media_type="text/event-stream", headers=SSE_HEADERS)
+
+
+async def stop(request: Request):
+    """실행 중지. 먼저 기록해 도구 서버가 새 선별·키트를 막게 하고, 그다음 Dify 흐름을 멈춘다."""
+    if not settings.dify_api_key:
+        return _no_key()
+    b = await _body(request)
+    task_id, sid = str(b.get("task_id") or ""), str(b.get("conversation_id") or "")
+    if not SID_RE.match(task_id) or not SID_RE.match(sid):
+        return JSONResponse({"detail": "task_id, conversation_id가 필요합니다"}, status_code=400)
+    _record(sid, "stopped", task_id=task_id)
+    ok, why = await dify.stop(settings.dify_api_base, settings.dify_api_key, task_id)
+    if not ok:
+        return JSONResponse({"detail": f"중지는 기록해 새 선별·키트는 막았지만 Dify 실행을 멈추지 못했습니다: {why}"}, status_code=502)
+    return JSONResponse({"ok": True})
 
 
 async def message(request: Request):
@@ -177,7 +198,8 @@ async def doc(request: Request):
     return JSONResponse(d) if d else JSONResponse({"detail": "문서를 찾을 수 없습니다"}, status_code=404)
 
 
-KIT_FILES = ("train_curated.ipynb", "train_compare.ipynb", "train_settings.json", "README.txt", "kit.json")
+KIT_FILES = ("train_curated.ipynb", "train_compare.ipynb", "train_quick.ipynb", "train_confirm.ipynb",
+             "train_settings.json", "README.txt", "kit.json")
 SID_RE = re.compile(r"^[0-9A-Za-z_-]{1,80}$")
 RUN_ID_RE = re.compile(r"^R-[0-9A-Za-z_-]{1,60}$")
 MAX_RESULT_BYTES = 20 * 1024 * 1024
@@ -191,13 +213,45 @@ async def kit_file(request: Request):
     run_dir = settings.runs_root / run_id
     if name in KIT_FILES:
         path = run_dir / "kit" / name
-    elif re.fullmatch(r"[0-9A-Za-z_]{1,60}_curated\.hdf5", name):
+    elif re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z_.-]{0,100}_curated\.hdf5", name):
         path = run_dir / name
     else:
         return JSONResponse({"detail": "키트 파일이 아닙니다"}, status_code=400)
     if not path.is_file():
         return JSONResponse({"detail": "파일이 없습니다 (키트를 먼저 만드세요)"}, status_code=404)
     return FileResponse(path, filename=name)
+
+
+def _record(session_id: str, event: str, **fields) -> None:
+    """도구 서버와 같은 형식으로 실행 기록에 한 줄 남긴다."""
+    rec = {"ts": dt.datetime.now().isoformat(timespec="milliseconds"), "session_id": session_id, "tool": "web", "event": event, **fields}
+    settings.events_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(settings.events_path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
+async def preview(request: Request) -> JSONResponse:
+    """확정 전에, 바꾼 가중치로 고르면 기본 가중치와 시범이 몇 개 달라지는지 계산한다. 선별 결과는 저장하지 않는다."""
+    b = await _body(request)
+    sid, run_id, budget = str(b.get("conversation_id") or ""), str(b.get("run_id") or ""), b.get("budget")
+    if not SID_RE.match(sid) or not RUN_ID_RE.match(run_id) or type(budget) is not int:
+        return JSONResponse({"detail": "conversation_id, run_id, budget(정수)가 필요합니다"}, status_code=400)
+    try:
+        weights = select_demos.parse_weights(str(b.get("weights") or ""))
+    except ValueError as e:
+        return JSONResponse({"detail": str(e)}, status_code=400)
+    mine = any(e.get("session_id") == sid and e.get("run_id") == run_id and e.get("tool") == "analyze_data"
+               for e in data._events(settings.events_path))
+    path = settings.runs_root / run_id / "analysis.json"
+    if not mine or not path.is_file():
+        return JSONResponse({"detail": "이 대화의 분석 결과가 아닙니다"}, status_code=404)
+    analysis = json.loads(path.read_text(encoding="utf-8"))
+    n = len(select_demos.candidates(analysis["demos"]))
+    if not 10 <= budget <= n:
+        return JSONResponse({"detail": f"고를 개수는 10~{n} 사이여야 합니다"}, status_code=400)
+    out = await asyncio.to_thread(select_demos.preview, analysis, budget, weights)
+    _record(sid, "preview", run_id=run_id, budget=budget, weights=out["weights"], changed=out["changed"])
+    return JSONResponse(out)
 
 
 async def upload_result(request: Request) -> JSONResponse:
@@ -217,11 +271,7 @@ async def upload_result(request: Request) -> JSONResponse:
         return JSONResponse({"detail": f"판정할 수 없는 결과 파일입니다: {e}"}, status_code=400)
     saved = judge.save(doc, res, settings.runs_root, sid)
     # Dify에서 "학습 결과 보여줘"라고 하면 이 판정을 보여 주도록 도구 서버와 같은 형식으로 기록한다
-    rec = {"ts": dt.datetime.now().isoformat(timespec="milliseconds"), "session_id": sid, "tool": "web", "event": "judged",
-           "run_id": res["run_id"], "kind": res["kind"], "judgement_path": str(saved)}
-    settings.events_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(settings.events_path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    _record(sid, "judged", run_id=res["run_id"], kind=res["kind"], judgement_path=str(saved))
     return JSONResponse(res)
 
 
@@ -234,8 +284,13 @@ async def upload_data(request: Request) -> JSONResponse:
     """사용자 시범 데이터(robomimic hdf5) 올리기. 본문은 파일 그대로, 이름은 ?name=. 도구 서버의 analyze_data가 이 이름으로 읽는다."""
     import h5py
     name = request.query_params.get("name", "")
+
+    def reject(reason: str, status: int = 400) -> JSONResponse:
+        p = intake.not_robomimic(reason)
+        return JSONResponse({"detail": f"{p['reason']}. 대안: {p['alternative']}"}, status_code=status)
+
     if not DATA_NAME_RE.match(name):
-        return JSONResponse({"detail": "파일 이름은 영문·숫자·_.- 로 된 .hdf5만 받습니다"}, status_code=400)
+        return reject("파일 이름은 영문·숫자·_.- 로 된 .hdf5만 받습니다")
     root = settings.upload_root
     root.mkdir(parents=True, exist_ok=True)
     stem, path, k = name[:-5], root / name, 1
@@ -257,10 +312,20 @@ async def upload_data(request: Request) -> JSONResponse:
             if "data" not in h or not len(h["data"]):
                 raise ValueError("robomimic 형식이 아닙니다 (data 그룹에 시범이 없음)")
             n = len(h["data"])
-    except (ValueError, OSError) as e:
+    except ValueError as e:
         path.unlink(missing_ok=True)
-        return JSONResponse({"detail": str(e)}, status_code=400)
-    return JSONResponse({"file_name": path.name, "size_mb": round(size / 1e6, 1), "n_demos": n})
+        return reject(str(e))
+    except OSError:
+        path.unlink(missing_ok=True)
+        return reject("파일을 읽을 수 없습니다 (손상된 HDF5)")
+    # 받은 파일은 바로 접수 점검을 해서 선별 요청 전에 알려 준다. 막힌 파일을 요청해도 analyze_data가 다시 막는다
+    report = intake.check(path)
+    return JSONResponse({"file_name": path.name, "size_mb": round(size / 1e6, 1), "n_demos": n,
+                         "support": {k: report[k] for k in ("supported", "problems", "warnings")}})
+
+
+async def support(request: Request) -> JSONResponse:
+    return JSONResponse(intake.support())
 
 
 async def spa(request: Request):
@@ -275,8 +340,10 @@ async def spa(request: Request):
 
 routes = [
     Route("/api/health", health),
+    Route("/api/support", support),
     Route("/api/chat", chat, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]),
+    Route("/api/stop", stop, methods=["POST"]),
     Route("/api/message/{sid}", message),
     Route("/api/runs", runs),
     Route("/api/runs/{sid}", run_detail),
@@ -286,6 +353,7 @@ routes = [
     Route("/api/docs", docs),
     Route("/api/docs/{name}", doc),
     Route("/api/kit/{run_id}/{name}", kit_file),
+    Route("/api/preview", preview, methods=["POST"]),
     Route("/api/results/{sid}", upload_result, methods=["POST"]),
     Route("/api/data", upload_data, methods=["POST"]),
 ]

@@ -1,0 +1,81 @@
+{
+ "questions": 10,
+ "complete": 9,
+ "sections_got": 19,
+ "sections_need": 20,
+ "mean_contexts": 2.8,
+ "items": [
+  {
+   "id": "V01",
+   "need": 2,
+   "got": 2,
+   "missing": [],
+   "contexts": 2
+  },
+  {
+   "id": "V02",
+   "need": 2,
+   "got": 2,
+   "missing": [],
+   "contexts": 3
+  },
+  {
+   "id": "V03",
+   "need": 2,
+   "got": 2,
+   "missing": [],
+   "contexts": 4
+  },
+  {
+   "id": "V04",
+   "need": 2,
+   "got": 2,
+   "missing": [],
+   "contexts": 2
+  },
+  {
+   "id": "V05",
+   "need": 2,
+   "got": 1,
+   "missing": [
+    "04_robosuite_environments.md / Rewards, success, and termination"
+   ],
+   "contexts": 1
+  },
+  {
+   "id": "V06",
+   "need": 2,
+   "got": 2,
+   "missing": [],
+   "contexts": 3
+  },
+  {
+   "id": "V07",
+   "need": 2,
+   "got": 2,
+   "missing": [],
+   "contexts": 4
+  },
+  {
+   "id": "V08",
+   "need": 2,
+   "got": 2,
+   "missing": [],
+   "contexts": 3
+  },
+  {
+   "id": "V09",
+   "need": 2,
+   "got": 2,
+   "missing": [],
+   "contexts": 3
+  },
+  {
+   "id": "V10",
+   "need": 2,
+   "got": 2,
+   "missing": [],
+   "contexts": 3
+  }
+ ]
+}

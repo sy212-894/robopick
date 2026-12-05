@@ -15,6 +15,8 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import math
+import re
 import shutil
 import time
 from pathlib import Path
@@ -26,6 +28,10 @@ from curation_tools.analyze import DEFAULT_OUT_ROOT, QUALITY_LEVELS, _rank
 
 SCORE_SIGNALS = ("length", "idle_ratio", "path_length", "gripper_switches")  # 1단계 검증표 기준, 움직임 거칠기는 제외
 DEFAULT_BUDGET = 150
+# 신호 가중치 (C4). 순서는 SCORE_SIGNALS와 같다. 0~3의 정수, 서로 비율이 같으면 기본값과 같은 것으로 본다
+SIGNAL_LABELS = ("길이", "정지 비율", "이동 거리", "그리퍼 개폐")
+DEFAULT_WEIGHTS = (1, 1, 1, 1)
+MAX_WEIGHT = 3
 FRAME_TOLERANCE = 0.02  # random_frames의 총 프레임을 curated와 ±2% 안으로 맞춘다
 
 
@@ -33,11 +39,32 @@ def candidates(demos: list[dict]) -> list[dict]:
     return [d for d in demos if d.get("split") == "train"]
 
 
-def quality_scores(pool: list[dict], signals: tuple[str, ...] = SCORE_SIGNALS) -> dict[str, float]:
+def parse_weights(text: str | None) -> tuple[int, ...]:
+    """"3,1,1,1" 같은 문자열을 가장 간단한 비율의 가중치로 바꾼다. 비어 있으면 기본값."""
+    parts = [x for x in re.split(r"[,\s/]+", (text or "").strip()) if x]
+    if not parts:
+        return DEFAULT_WEIGHTS
+    bad = ValueError(f"가중치는 {', '.join(SIGNAL_LABELS)} 순서의 0~{MAX_WEIGHT} 정수 {len(SIGNAL_LABELS)}개입니다 (모두 0은 안 됨, 입력 {text!r})")
+    if len(parts) != len(SIGNAL_LABELS) or not all(re.fullmatch(r"\d+", x) for x in parts):
+        raise bad
+    values = [int(x) for x in parts]
+    if max(values) > MAX_WEIGHT or not any(values):
+        raise bad
+    g = math.gcd(*values)
+    return tuple(v // g for v in values)
+
+
+def weights_text(weights: tuple[int, ...] | list[int]) -> str:
+    return ", ".join(f"{name} {w}" for name, w in zip(SIGNAL_LABELS, weights))
+
+
+def quality_scores(pool: list[dict], signals: tuple[str, ...] = SCORE_SIGNALS,
+                   weights: tuple[int, ...] | None = None) -> dict[str, float]:
     """신호마다 후보 안에서의 순위 백분위(0=가장 작음)를 구해 평균한다. 낮을수록 좋은 시범."""
     n = len(pool)
     pct = [_rank(np.array([d[s] for d in pool], float)) / (n - 1) for s in signals]
-    mean = np.mean(pct, axis=0)
+    # 기본 가중치는 지금까지의 계산(단순 평균)을 그대로 써서 고르는 시범이 한 개도 달라지지 않게 한다
+    mean = np.mean(pct, axis=0) if weights is None or len(set(weights)) == 1 else np.average(pct, axis=0, weights=weights)
     return {d["id"]: round(float(v), 4) for d, v in zip(pool, mean)}
 
 
@@ -142,18 +169,37 @@ def shift_reference(pool: list[dict], n: int, runs: int = 100) -> dict:
     for s in range(runs):
         ids = random_count(pool, n, np.random.default_rng(10_000 + s))
         vals += [r["shift_ratio"] for r in position_shift(pool, set(ids)) if r["shift_ratio"] is not None]
+    if not vals:  # 후보를 모두 고르면 남는 시범이 없어 쏠림을 따질 것이 없다
+        return {"random_runs": 0, "mean": None, "p95": None}
     return {"random_runs": runs, "mean": round(float(np.mean(vals)), 2), "p95": round(float(np.percentile(vals, 95)), 2)}
 
 
-def select(analysis: dict, budget: int = DEFAULT_BUDGET, seed: int = 0, signals: tuple[str, ...] = SCORE_SIGNALS) -> dict:
+def curated_ids(pool: list[dict], budget: int, signals: tuple[str, ...] = SCORE_SIGNALS,
+                weights: tuple[int, ...] | None = None) -> list[str]:
+    return _sort_ids(select_curated(pool, quality_scores(pool, signals, weights), allocate(pool, budget))[0])
+
+
+def preview(analysis: dict, budget: int, weights: tuple[int, ...]) -> dict:
+    """저장하지 않고, 기본 가중치로 고른 목록에 없던 시범이 몇 개 들어오는지만 센다."""
+    pool = candidates(analysis["demos"])
+    custom = tuple(weights) != DEFAULT_WEIGHTS and budget < len(pool)
+    changed = len(set(curated_ids(pool, budget, weights=weights)) - set(curated_ids(pool, budget))) if custom else 0
+    return {"budget": budget, "custom": custom, "changed": changed, "weights": list(weights)}
+
+
+def select(analysis: dict, budget: int = DEFAULT_BUDGET, seed: int = 0, signals: tuple[str, ...] = SCORE_SIGNALS,
+           weights: tuple[int, ...] | None = None) -> dict:
     t0 = time.perf_counter()
     demos_by_id = {d["id"]: d for d in analysis["demos"]}
     pool = candidates(analysis["demos"])
-    scores = quality_scores(pool, signals)
+    weights = tuple(weights) if weights else DEFAULT_WEIGHTS
+    custom = len(set(weights)) > 1 and budget < len(pool)
+    scores = quality_scores(pool, signals, weights if custom else None)
     planned = allocate(pool, budget)
     curated, allocation = select_curated(pool, scores, planned)
     curated = _sort_ids(curated)
     curated_frames = sum(demos_by_id[i]["length"] for i in curated)
+    changed = len(set(curated) - set(curated_ids(pool, budget, signals))) if custom else 0
     t_select = time.perf_counter() - t0
 
     rng = np.random.default_rng(seed)
@@ -181,6 +227,9 @@ def select(analysis: dict, budget: int = DEFAULT_BUDGET, seed: int = 0, signals:
 
     return {
         "analysis_run_id": analysis["run_id"],
+        "custom_weights": custom,
+        "weights": dict(zip(SCORE_SIGNALS, weights if custom else DEFAULT_WEIGHTS)),
+        "changed_from_default": changed,
         "data_version": analysis["dataset"]["sha256"],
         "pool": {"split": "train", "n_demos": len(pool), "total_frames": frames_of([d["id"] for d in pool])},
         "budget": {"demos": budget, "frames": curated_frames},
@@ -188,7 +237,8 @@ def select(analysis: dict, budget: int = DEFAULT_BUDGET, seed: int = 0, signals:
         "selected_ids": curated,
         "total_frames": curated_frames,
         "settings": {"method": "조건별 비례 배분 + 칸 안 품질 점수 순", "score_signals": list(signals),
-                     "weights": "동일", "score": "신호별 순위 백분위 평균, 낮을수록 좋음",
+                     "weights": weights_text(weights) if custom else "동일",
+                     "score": "신호별 순위 백분위의 " + ("가중 평균" if custom else "평균") + ", 낮을수록 좋음",
                      "seed": seed, "frame_tolerance": FRAME_TOLERANCE},
         "sets": {name: {"n_demos": len(ids), "total_frames": frames_of(ids), "ids": ids} for name, ids in sets.items()},
         "checks": {"verdict": "pass" if not issues else "revise", "issues": issues},
@@ -207,6 +257,9 @@ def summarize(result: dict) -> dict:
     return {
         "run_id": result["run_id"],
         "analysis_run_id": result["analysis_run_id"],
+        "custom_weights": result["custom_weights"],
+        "weights": result["weights"],
+        "changed_from_default": result["changed_from_default"],
         "pool": result["pool"],
         "budget": result["budget"],
         "allocation": result["allocation"],
@@ -235,13 +288,13 @@ def curated_filename(analysis: dict) -> str:
 
 def run(analysis_path: Path, out_root: Path = DEFAULT_OUT_ROOT, budget: int = DEFAULT_BUDGET,
         seed: int = 0, run_id: str | None = None, write_hdf5: bool = True,
-        signals: tuple[str, ...] = SCORE_SIGNALS) -> Path:
+        signals: tuple[str, ...] = SCORE_SIGNALS, weights: tuple[int, ...] | None = None) -> Path:
     analysis = json.loads(Path(analysis_path).read_text(encoding="utf-8"))
     run_id = run_id or "R-" + dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     out = Path(out_root) / run_id
     out.mkdir(parents=True, exist_ok=True)
     result = {"run_id": run_id, "created_at": dt.datetime.now().isoformat(timespec="seconds"),
-              **select(analysis, budget, seed, signals)}
+              **select(analysis, budget, seed, signals, weights)}
     hdf5_path = out / curated_filename(analysis)
     t0 = time.perf_counter()
     if write_hdf5:
