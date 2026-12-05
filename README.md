@@ -2,7 +2,7 @@
 
 로봇 모방학습용 시범(demonstration) 데이터를 학습 전에 진단하고, 좋은 시범만 골라 학습 키트로 만들어 주는 에이전트입니다. 고른 결과가 정말 나은지는 학습 결과 파일을 올리면 판정해 줍니다.
 
-실전 AI 에이전트 시스템 설계·구축 개인 프로젝트 (8주차 MVP)
+실전 AI 에이전트 시스템 설계·구축 개인 프로젝트. 8주차 MVP 위에 기말 계획([docs/22_final_plan.md](docs/22_final_plan.md))을 단계별로 더하고 있습니다. 진행 상태는 [specs/roadmap.md](specs/roadmap.md)에 있습니다.
 
 ![RoboPick 소개 화면](docs/images/web_home.png)
 
@@ -15,21 +15,32 @@ robomimic Can (여러 사람이 모은 시범 300개, 학습 후보 270개) 기�
 | 선별 135개 vs 전체 270개 | 87.7% vs 74.7%, 절반만 쓰고 더 높음 |
 | 예산 60개에서 다른 고르는 방법 9가지와 비교 | 6가지는 시드 3개 모두 우리 방법이 높음, 3가지는 3개 중 2개 |
 | 학습 키트 재현 (Kaggle T4) | 우리 실험과 시험 100번 중 100번 결과가 같음 |
-| Square (더 어려운 작업, 600 epoch) | 선별 150개가 무작위보다 +10.7%p, 전체보다 +8.7%p |
+| Square (더 어려운 작업, 600 epoch) | 선별 150개가 무작위보다 +10.7%p, 전체보다 +8.7%p. 전체 데이터 성공률이 낮아(20%) 새 시험 위치로 다시 실험할 예정 |
 
-자세한 수치는 [docs/12_budget60.md](docs/12_budget60.md), [docs/06_square.md](docs/06_square.md), [docs/16_kit_judge.md](docs/16_kit_judge.md)에 있습니다.
+자세한 수치는 [docs/12_budget60.md](docs/12_budget60.md), [docs/06_square.md](docs/06_square.md), [docs/16_kit_judge.md](docs/16_kit_judge.md)에 있습니다. Lift는 학습 키트가 끝까지 도는지만 확인했고 선별 효과의 근거는 아직 없습니다. 답변 정확도 평가의 질문셋과 전후 비교는 [eval/](eval/)에 있습니다.
 
 ## 사용자 흐름
 
 1. **데이터 정하기**: Can·Square 같은 공개 데이터를 고르거나 robomimic 형식(hdf5) 파일을 올립니다. 학습 목적만 말해도 맞는 데이터를 찾아 줍니다.
-2. **진단 보기**: 물체 위치가 몰린 곳, 거의 같은 시범, 선별 규칙이 이 데이터에도 맞는지 확인합니다.
-3. **개수 정하기**: 실험으로 확인된 추천 개수와 근거를 보고 사람이 직접 확정합니다.
-4. **학습 키트 받기**: 선별한 데이터 파일, robomimic 설정, 노트북 4종(선별만 / 선별·무작위·전체 비교 / 빠른 시험 / 확인 학습)을 받습니다.
-5. **결과 올리기**: 자기 환경(Colab, Kaggle, 리눅스 서버)에서 학습한 결과 파일을 올리면 판정 카드를 줍니다.
+2. **접수 점검**: 지원 범위 밖의 파일(Panda가 아닌 로봇, 좌표 값 없음, 필수 항목 빠짐, 행동 7차원이 아님, robomimic 형식이 아님)은 선별 전에 막고 이유와 대안을 알려 줍니다.
+3. **진단 보기**: 물체 위치가 몰린 곳, 거의 같은 시범, 선별 규칙이 이 데이터에도 맞는지 확인합니다.
+4. **선별안 고르고 확정하기**: 개수별 선별안을 근거와 예상 학습 시간과 함께 두 표로 보여 줍니다. 품질 신호의 가중치를 바꿔 미리 볼 수 있고, 사람이 확정해야만 선별과 키트가 만들어집니다.
+5. **학습 키트 받기**: 선별한 데이터 파일, robomimic 설정, 노트북 4종(선별만 / 선별·무작위·전체 비교 / 빠른 시험 / 확인 학습)을 받습니다.
+6. **결과 올리기**: 자기 환경(Colab, Kaggle, 리눅스 서버)에서 학습한 결과 파일을 올리면 판정 카드를 줍니다. 빠른 시험과 확인 학습의 결과는 판정하지 않고 확인용으로 표시합니다.
+
+실행 중에는 도구 사용 카드(입력, 결과, 걸린 시간)를 보여 주고, 중지를 누르면 새 선별과 키트를 막습니다.
+
+### 지원 범위
+
+| 구분 | 내용 |
+|---|---|
+| 됨 | Can MH, Square MH, Panda 로봇의 robomimic .hdf5 (low_dim, 행동 7차원, 2GB 이하) |
+| 일부 됨 | Lift MH와 그 밖의 Panda 데이터: 진단·선별·키트까지, 추천 개수의 근거는 없음 |
+| 안 됨 | 다른 로봇, 두 팔·Transport·Tool Hang, 이미지만 있는 파일, LeRobot·LIBERO·rosbag·csv·zip |
 
 ## 처리 흐름
 
-요청 하나가 Dify 채팅플로우(노드 38개)와 MCP 도구 서버를 거쳐 처리되는 순서입니다. 사람이 개입하는 곳은 Phase 2의 개수 확인 한 곳입니다.
+요청 하나가 Dify 채팅플로우(노드 45개)와 MCP 도구 서버를 거쳐 처리되는 순서입니다. 사람이 개입하는 곳은 Phase 2의 선별안 확인 한 곳입니다. (아래 두 그림은 8주차 MVP 기준이라 이후에 더한 노드는 빠져 있습니다.)
 
 ![처리 흐름도](docs/images/flow.png)
 
@@ -61,10 +72,10 @@ robomimic Can (여러 사람이 모은 시범 300개, 학습 후보 270개) 기�
 
 <img width="4427" height="1110" alt="dify_workflow_light_small" src="https://github.com/user-attachments/assets/57ea476e-0fd3-4d52-a6c8-e2bc3937e493" />
 
-- 노드 38개: LLM, 에이전트, 도구, 분기, 코드, 사람 입력 노드로 구성
+- 노드 45개: LLM, 에이전트, 도구, 지식 검색, 분기, 코드, 사람 입력 노드로 구성
 - 에이전트는 함수 호출 방식으로 `suggest_datasets`, `analyze_data`, `recommend_budget`을 골라 씁니다.
-- 개수 확인은 Dify의 사람 입력 노드로 멈춰서 기다립니다. 고르기 / 취소 두 갈래입니다.
-- 도구가 실패하면 그 단계의 안내 답변으로 끝납니다 (실패 경로 7개). Dify는 MCP 도구 오류를 성공으로 처리하기 때문에, 검수 판정 노드에서 결과를 다시 확인합니다.
+- 선별안 확인은 Dify의 사람 입력 노드로 멈춰서 기다립니다. 확정 / 취소 두 갈래입니다.
+- 도구가 실패하면 그 단계의 안내 답변으로 끝납니다 (실패 갈래 9개). Dify는 MCP 도구 오류를 성공으로 처리하기 때문에, 검수 판정 노드에서 결과를 다시 확인합니다.
 
 가져오는 방법과 노드별 설명은 [docs/17_dify_flow_v2.md](docs/17_dify_flow_v2.md)에 있습니다.
 
@@ -72,6 +83,7 @@ robomimic Can (여러 사람이 모은 시범 300개, 학습 후보 270개) 기�
 
 | 도구 | 하는 일 |
 |---|---|
+| `check_input` | 지원 범위인지 분석 전에 점검 (분석 도구도 같은 점검을 먼저 부름) |
 | `suggest_datasets` | 학습 목적을 듣고 맞는 robomimic 데이터 추천 |
 | `analyze_data` | 위치 편중, 거의 같은 시범, 품질 신호, 규칙 점검 |
 | `recommend_budget` | 실험으로 확인된 추천 개수와 근거표 |
@@ -80,6 +92,7 @@ robomimic Can (여러 사람이 모은 시범 300개, 학습 후보 270개) 기�
 | `review_selection` | 개수 · 칸 배분 · 중복을 규칙으로 다시 검사 |
 | `build_kit` | 선별 데이터, 학습 설정, 노트북을 묶은 학습 키트 (확정하고 검수를 통과한 결과만) |
 | `judge_results` | 결과 파일 형식 검사, 무작위 · 전체와 비교, 우리 실험과 재현 비교 |
+| `verify_report` | 최종 보고의 숫자를 도구 결과와 대조 |
 | `log_event` | 모든 단계를 실행 기록에 남김 |
 
 `train_evaluate`(학습 계획 만들기와 등록된 학습 결과 비교표)도 들어 있지만, 지금 채팅플로우에서는 `build_kit`과 `judge_results`가 그 역할을 맡아 쓰지 않습니다.
@@ -104,11 +117,13 @@ powershell -ExecutionPolicy Bypass -File scripts\start.ps1
 - 접속: http://127.0.0.1:8900
 - Dify에는 `dify/curation_chatflow.yml`을 가져오고, MCP 도구 주소는 `http://host.docker.internal:8800/mcp`로 등록합니다.
 
-테스트 (77개)
+테스트
 
 ```powershell
 conda run -n curation python -m pytest tests -q
 ```
+
+흐름 설정의 코드 노드 테스트(`tests/test_flow_nodes.py`)는 PyYAML이 있는 환경에서 돌립니다.
 
 ![선별하기 화면](docs/images/web_select.png)
 
@@ -123,5 +138,7 @@ conda run -n curation python -m pytest tests -q
 | `kaggle/`, `colab/` | 학습 · 평가 노트북 |
 | `analysis/`, `results/` | 실험 분석 스크립트와 결과 |
 | `scripts/` | 켜기 · 끄기 스크립트 |
-| `docs/` | 단계별 기록 (00~21) |
+| `docs/` | 단계별 기록 (00~24) |
+| `specs/` | 기말 단계별 요구사항, 계획, 점검 항목 |
+| `eval/` | 질문셋과 정확도 평가 |
 | `tests/` | 테스트 |

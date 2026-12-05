@@ -78,7 +78,8 @@ def _selection_text(e: dict) -> str | None:
         w = ",".join(str(x) for x in e.get("weights") or [])
         return f"{e.get('budget')}개 · 가중치 {w} · 기본과 {e.get('changed')}개 다름"
     if e.get("event") == "gate_refused":
-        return f"{e.get('budget')}개 · {e.get('reason')}"
+        head = f"{e.get('budget')}개 · " if e.get("budget") else ""
+        return f"{head}{e.get('reason')}"
     return None
 
 

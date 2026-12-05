@@ -211,3 +211,15 @@ def test_quick_and_confirm_results_are_shown_without_a_verdict_on_the_drop():
              "rates": {"선별 60개": {"rate": 0.1, "success": 3, "rollouts": 30, "ci95": [0.03, 0.26]}}, "note": "판정하지 않음"}]
     md = run("res_md", res=conf)["md"]
     assert "확인용, 판정 아님" in md and "선별 60개" in md and "None" not in md and "판정**" not in md
+
+
+@pytest.mark.parametrize("query, expected", [
+    ("lift 데이터로 학습할 시범 골라줘", "lift_mh"),
+    ("Lift데이터 100개 선별해줘", "lift_mh"),
+    ("square 데이터로 학습할 시범 골라줘", "square_mh"),
+    ("lift 데이터는 어떤 거야?", None),
+    ("lift ph 데이터에서 골라줘", None),
+])
+def test_task_name_with_a_selection_request_names_the_dataset(query, expected):
+    note = run("ctx", chunks=[], chunks2=[], query=query)["data_note"]
+    assert (f'analyze_data(dataset="{expected}")' in note) if expected else note == "요청 문장에 데이터 이름이 없다"

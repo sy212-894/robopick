@@ -78,6 +78,16 @@ async def final_message(base: str, key: str, conversation_id: str) -> dict | Non
             "usage": meta.get("usage"), "retriever_resources": m.get("retriever_resources") or meta.get("retriever_resources") or []}
 
 
+async def stop(base: str, key: str, task_id: str) -> tuple[bool, str]:
+    """실행 중인 흐름을 멈춘다. 승인 뒤 이어지는 흐름도 처음 요청의 task_id로 멈춘다 (2026-12-05 실제 대화로 확인)."""
+    try:
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.post(f"{base}/chat-messages/{task_id}/stop", headers=_headers(key), json={"user": WEB_USER})
+    except httpx.HTTPError as e:
+        return False, f"Dify에 연결할 수 없음 ({type(e).__name__})"
+    return (True, "") if r.status_code == 200 else (False, f"Dify 응답 {r.status_code}")
+
+
 async def approve_stream(base: str, key: str, form_token: str, action: str, workflow_run_id: str,
                          conversation_id: str, inputs: dict | None = None) -> AsyncIterator[bytes]:
     async with httpx.AsyncClient(timeout=httpx.Timeout(10, read=180)) as c:
@@ -92,6 +102,7 @@ async def approve_stream(base: str, key: str, form_token: str, action: str, work
         # 끝 이벤트를 받을 때까지 1초 뒤 다시 구독하고, 이미 보낸 이벤트는 다시 보내지 않는다
         sent: set[str] = set()
         finished_answer = None
+        stopped = False
         for attempt in range(RESUBSCRIBE):
             if attempt:
                 await asyncio.sleep(1)
@@ -111,10 +122,11 @@ async def approve_stream(base: str, key: str, form_token: str, action: str, work
                     done = done or e.get("event") in APPROVE_END_EVENTS
                     if e.get("event") == "workflow_finished":
                         finished_answer = ((e.get("data") or {}).get("outputs") or {}).get("answer")
+                        stopped = (e.get("data") or {}).get("status") == "stopped"
                     yield ev
             if done:
                 break
-    if conversation_id:
+    if conversation_id and not stopped:  # 중지한 흐름은 최종 답이 없다. 읽으면 승인 전의 답이 온다
         m = await final_message(base, key, conversation_id)
         # 끝나자마자 메시지를 읽으면 저장 전의 답(승인 전 내용)이 올 때가 있다. 끝 이벤트에 든 최종 답을 우선 쓴다
         if finished_answer:

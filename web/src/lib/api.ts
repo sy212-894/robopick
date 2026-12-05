@@ -119,6 +119,7 @@ export async function postJSON<T>(path: string, body: unknown): Promise<T> {
   return j as T
 }
 
+export const postStop = (task_id: string, conversation_id: string) => postJSON<{ ok: boolean }>('/api/stop', { task_id, conversation_id })
 export const getHealth = () => getJSON<Health>('/api/health')
 // 지원 범위 (접수 점검과 같은 파일)와 올린 파일의 점검 결과
 export type Support = { format: string; groups: { key: 'yes' | 'partial' | 'no' | 'unknown'; title: string; rows: { item: string; detail: string }[] }[] }

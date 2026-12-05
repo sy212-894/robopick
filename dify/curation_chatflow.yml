@@ -1125,15 +1125,19 @@ workflow:
           \    # 데이터 이름(lift_mh 등)이나 올린 파일 이름(*.hdf5)을 말했으면 코드가 읽어 알려 준다 (모델이 제안 도구로\
           \ 새지 않게)\n    f = re.search(r\"[0-9A-Za-z][0-9A-Za-z_.-]*\\.hdf5\", q)\n\
           \    d = re.search(r\"(?<![A-Za-z0-9_])((?:can|square|lift|transport|tool_hang)_(?:mh|ph|mg|paired))(?![A-Za-z0-9_])\"\
-          , q, re.I)\n    if f:\n        data_note = f\"사용자가 올린 파일 {f.group(0)}을 지정했다.\
-          \ 바로 analyze_data(file_name=\\\"{f.group(0)}\\\")를 호출한다\"\n    elif d:\n\
-          \        data_note = f\"사용자가 데이터 {d.group(1).lower()}를 지정했다. 바로 analyze_data(dataset=\\\
-          \"{d.group(1).lower()}\\\")를 호출한다\"\n    else:\n        data_note = \"요청\
-          \ 문장에 데이터 이름이 없다\"\n    return {\"chunks\": merged, \"text\": \"\\n\\n---\\\
-          n\\n\".join(parts) if parts else \"(검색된 문서 없음)\", \"budget\": budget, \"\
-          budget_note\": note,\n            \"data_note\": data_note,\n          \
-          \  # 이번 차례가 시작된 시각. 개수 확인 카드는 이번 차례에 만든 분석에만 띄운다\n            \"turn_ts\"\
-          : str(time.time())}\n"
+          , q, re.I)\n    # \"lift 데이터로 골라 줘\"처럼 작업 이름만 말하고 선별을 요청하면, 이 서버가 실험하는 MH\
+          \ 데이터로 읽는다\n    t = re.search(r\"(?<![A-Za-z0-9_])(can|square|lift)\\s*데이터\"\
+          , q, re.I) if re.search(r\"골라|고르|선별|추려|뽑아\", q) else None\n    if f:\n \
+          \       data_note = f\"사용자가 올린 파일 {f.group(0)}을 지정했다. 바로 analyze_data(file_name=\\\
+          \"{f.group(0)}\\\")를 호출한다\"\n    elif d:\n        data_note = f\"사용자가 데이터\
+          \ {d.group(1).lower()}를 지정했다. 바로 analyze_data(dataset=\\\"{d.group(1).lower()}\\\
+          \")를 호출한다\"\n    elif t:\n        name = f\"{t.group(1).lower()}_mh\"\n\
+          \        data_note = f\"사용자가 데이터 {name}를 지정했다. 후보를 고르거나 되묻지 말고 바로 analyze_data(dataset=\\\
+          \"{name}\\\")를 호출한다\"\n    else:\n        data_note = \"요청 문장에 데이터 이름이 없다\"\
+          \n    return {\"chunks\": merged, \"text\": \"\\n\\n---\\n\\n\".join(parts)\
+          \ if parts else \"(검색된 문서 없음)\", \"budget\": budget, \"budget_note\": note,\n\
+          \            \"data_note\": data_note,\n            # 이번 차례가 시작된 시각. 개수\
+          \ 확인 카드는 이번 차례에 만든 분석에만 띄운다\n            \"turn_ts\": str(time.time())}\n"
         code_language: python3
         outputs:
           text:

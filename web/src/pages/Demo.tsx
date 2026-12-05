@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Markdown from '../components/Markdown'
-import { getDoc, postPreview, type Intake } from '../lib/api'
+import ToolCards from '../components/ToolCards'
+import { getDoc, postPreview, postStop, type Intake } from '../lib/api'
+import { toolInput, toolResult, type Call } from '../lib/tools'
 import ResultUpload from '../components/ResultUpload'
 import { streamSSE, type DifyEvent } from '../lib/sse'
 
 // 데모: 요청 → Dify 실행(실시간) → 개수 확인 카드(사람) → 선별·검수·학습 키트 → 보고 → 결과 파일 올리기 → 판정.
 // 화면의 숫자는 모두 Dify 이벤트(노드 출력)와 도구 결과에서 온다
 
-type Phase = 'idle' | 'running' | 'pending' | 'resuming' | 'done' | 'rejected' | 'error'
+type Phase = 'idle' | 'running' | 'pending' | 'resuming' | 'done' | 'rejected' | 'stopped' | 'error'
 
 type NodeRow = { id: string; type: string; title: string; done: boolean; elapsed?: number }
-type Call = { id: string; name: string; at: Date; elapsed?: number }
 type Evidence = {
   file: string
   title: string
@@ -113,6 +114,14 @@ export default function Demo() {
   const segStart = useRef<number | null>(null)
   const [, tick] = useState(0)
   const abort = useRef<AbortController | null>(null)
+  // 중지: 처음 요청의 task_id로 멈춘다. 승인 뒤 다시 받는 지난 상태에는 다른 값이 섞여 있다
+  const [taskId, setTaskId] = useState('')
+  const [stopping, setStopping] = useState(false)
+  const [stopNote, setStopNote] = useState<string | null>(null)
+  const stopped = useRef(false)
+  const stopTimer = useRef<number | undefined>(undefined)
+  // 진행 상자: null이면 상태에 따라 (실행·대기 중 펼침, 끝나면 접음)
+  const [openProgress, setOpenProgress] = useState<boolean | null>(null)
 
   const busy = phase === 'running' || phase === 'resuming'
   useEffect(() => {
@@ -159,22 +168,41 @@ export default function Demo() {
           copy[k] = { ...row, elapsed: d.node_type === 'human-input' ? undefined : row.elapsed }
           return copy
         })
-        if (done && d.node_type === 'tool') {
+        if (d.node_type === 'tool') {
           const out = d.outputs?.json?.[0]
-          if (d.node_id === 'review' && out?.run_id) setReview(out as Review)
-          setCalls((cs) => (cs.some((c) => c.id === d.node_id) ? cs : [...cs, { id: d.node_id, name: toolName(d.title, d.node_id), at: new Date(), elapsed: d.elapsed_time }]))
+          if (done && d.node_id === 'review' && out?.run_id) setReview(out as Review)
+          const result = done ? toolResult(out ?? d.error ?? d.outputs?.text) : undefined
+          const row: Call = {
+            id: d.node_id, name: toolName(d.title, d.node_id), at: new Date(), done,
+            elapsed: done ? d.elapsed_time : undefined, input: toolInput(d.inputs), ...result,
+            failed: done && (result?.failed || !!d.error || d.status === 'failed' || d.status === 'exception'),
+          }
+          setCalls((cs) => {
+            const k = cs.findIndex((c) => c.id === d.node_id)
+            if (k < 0) return [...cs, row]
+            if (!done) return cs
+            const copy = cs.slice()
+            copy[k] = { ...row, at: cs[k].at, input: row.input?.length ? row.input : cs[k].input }
+            return copy
+          })
         }
         break
       }
       case 'agent_log': {
         const label: string = d.label ?? ''
         if (label.startsWith('CALL ')) {
+          const done = d.status !== 'start'
+          const out = d.data?.output
+          const result = done ? toolResult(out?.tool_response ?? d.error) : undefined
+          const patch: Partial<Call> = done
+            ? { done, elapsed: d.metadata?.elapsed_time, input: toolInput(out?.tool_call_input), ...result, failed: result?.failed || d.status === 'error' }
+            : {}
           setCalls((cs) => {
             const k = cs.findIndex((c) => c.id === d.id)
-            if (k < 0) return [...cs, { id: d.id, name: label.slice(5), at: new Date() }]
-            if (d.status === 'start') return cs
+            if (k < 0) return [...cs, { id: d.id, name: label.slice(5), at: new Date(), ...patch }]
+            if (!done) return cs
             const copy = cs.slice()
-            copy[k] = { ...copy[k], elapsed: d.metadata?.elapsed_time }
+            copy[k] = { ...copy[k], ...patch }
             return copy
           })
         } else if (label.endsWith(' Thought')) {
@@ -232,6 +260,38 @@ export default function Demo() {
     setCost(null)
     setActiveMs(0)
     segStart.current = null
+    setTaskId('')
+    setStopping(false)
+    setStopNote(null)
+    stopped.current = false
+    window.clearTimeout(stopTimer.current)
+    setOpenProgress(null)
+  }
+
+  async function stop() {
+    if (!taskId || !convId || stopping) return
+    setStopping(true)
+    setStopNote(null)
+    stopped.current = true
+    const ac = abort.current
+    try {
+      await postStop(taskId, convId)
+    } catch (err) {
+      setStopNote((err as Error).message)
+    }
+    // 멈추면 흐름이 스스로 끝난다. 끝 신호가 오지 않으면 화면에서 연결을 끊는다
+    stopTimer.current = window.setTimeout(() => {
+      if (abort.current !== ac) return
+      ac?.abort()
+      endSeg()
+      setPhase('stopped')
+    }, 15000)
+  }
+
+  function finish(next: Phase) {
+    window.clearTimeout(stopTimer.current)
+    setOpenProgress(null)
+    setPhase(stopped.current ? 'stopped' : next)
   }
 
   async function send(q = query) {
@@ -246,13 +306,14 @@ export default function Demo() {
     try {
       await streamSSE('/api/chat', { query: q }, (e) => {
         if (e.event === 'workflow_paused') paused = true
+        if (typeof e.task_id === 'string' && e.task_id) setTaskId((t) => t || (e.task_id as string))
         onEvent(e)
       }, ac.signal)
-      setPhase(paused ? 'pending' : 'done')
+      finish(paused ? 'pending' : 'done')
     } catch (err) {
       if (ac.signal.aborted) return
-      setError((err as Error).message)
-      setPhase('error')
+      if (!stopped.current) setError((err as Error).message)
+      finish('error')
     } finally {
       endSeg()
     }
@@ -270,11 +331,11 @@ export default function Demo() {
     try {
       // 카드의 입력칸 값(고를 개수)을 Dify 양식 입력으로 넘긴다
       await streamSSE('/api/approve', { form_token: form.token, action: act, workflow_run_id: form.runId, conversation_id: convId, inputs: { budget, weights } }, onEvent, ac.signal)
-      setPhase(act === 'select' ? 'done' : 'rejected')
+      finish(act === 'select' ? 'done' : 'rejected')
     } catch (err) {
       if (ac.signal.aborted) return
-      setError((err as Error).message)
-      setPhase('error')
+      if (!stopped.current) setError((err as Error).message)
+      finish('error')
     } finally {
       endSeg()
     }
@@ -285,6 +346,8 @@ export default function Demo() {
   const lastMain = Math.max(-1, ...nodes.map((n) => MAIN.indexOf(n.id)))
   const upcoming = busy || phase === 'pending' ? MAIN.slice(lastMain + 1).filter((id) => !seen.has(id)) : []
   const agentCalls = calls.filter((c) => !nodes.some((n) => n.id === c.id))
+  const ended = phase === 'done' || phase === 'rejected' || phase === 'stopped' || phase === 'error'
+  const showProgress = openProgress ?? !ended
 
   const status: Record<Phase, [string, string]> = {
     idle: ['요청 전', 'text-sub'],
@@ -293,6 +356,7 @@ export default function Demo() {
     resuming: [action === 'cancel' ? '취소 처리 중' : '선별·검수·학습 키트 만드는 중', 'text-accent'],
     done: ['완료', 'text-ok'],
     rejected: ['취소됨', 'text-sub'],
+    stopped: ['중지함', 'text-sub'],
     error: ['오류', 'text-danger'],
   }
 
@@ -364,17 +428,37 @@ export default function Demo() {
               <section className={`${card} p-5`}>
                 <div className="mb-3.5 flex items-baseline justify-between">
                   <h2 className="m-0 text-[15px] font-semibold">진행</h2>
-                  <span className="font-mono text-xs text-sub">
-                    {busy ? `${elapsed.toFixed(1)}초 경과` : `총 ${elapsed.toFixed(1)}초${form ? ' (개수 확인 대기 제외)' : ''}`}
+                  <span className="flex items-center gap-3">
+                    <span className="font-mono text-xs text-sub">
+                      {busy ? `${elapsed.toFixed(1)}초 경과` : `총 ${elapsed.toFixed(1)}초${form ? ' (개수 확인 대기 제외)' : ''}`}
+                    </span>
+                    {busy && action !== 'cancel' && (
+                      <button type="button" onClick={stop} disabled={!taskId || !convId || stopping} className={`${btnLine} !h-8 disabled:cursor-wait disabled:opacity-60`}>
+                        {stopping ? '중지하는 중' : '중지'}
+                      </button>
+                    )}
+                    {ended && (
+                      <button type="button" aria-expanded={showProgress} onClick={() => setOpenProgress(!showProgress)} className={`${btnLine} !h-8`}>
+                        {showProgress ? '접기' : '펼치기'}
+                      </button>
+                    )}
                   </span>
                 </div>
+                {stopping && busy && <p role="status" className="mt-0 mb-2 text-[13px] text-sub">이미 시작한 단계 하나는 끝날 수 있습니다. 새 선별과 키트는 시작하지 않습니다.</p>}
+                {!showProgress && (
+                  <p className="m-0 text-[13px] text-[#475060]">
+                    {status[phase][0]} · 단계 {nodes.length}개 · 도구 {calls.length}회{calls.some((c) => c.failed) ? ` (실패 ${calls.filter((c) => c.failed).length}회)` : ''} · {elapsed.toFixed(1)}초
+                  </p>
+                )}
+                <div hidden={!showProgress}>
                 <ol className="relative m-0 flex list-none flex-col p-0">
                   <div className="absolute top-5 bottom-5 left-1 w-0.5 bg-line" />
                   {nodes.map((n) => {
                     const human = n.type === 'human-input'
                     const waiting = human && !n.done
                     const name = human ? (waiting ? '개수 확인 대기' : action === 'cancel' ? '개수 확인 취소' : `개수 확정 ${chosen}개${reweighted ? ' · 가중치 변경' : ''}`) : STEP[n.id] ?? n.title
-                    const dot = waiting || !n.done ? DOT.wait : human && action === 'cancel' ? DOT.stop : DOT.ok
+                    const cut = ended && !n.done
+                    const dot = cut ? DOT.stop : waiting || !n.done ? DOT.wait : human && action === 'cancel' ? DOT.stop : DOT.ok
                     const tool = TOOL_OF[n.type] ?? (n.type === 'agent' ? `${model ?? 'LLM'} · 도구 ${agentCalls.length}회` : toolName(n.title, n.id))
                     return (
                       <li key={n.id}>
@@ -382,7 +466,7 @@ export default function Demo() {
                           <span className={dot} />
                           <span className={`flex-1 text-sm ${!n.done ? 'text-accent' : 'text-ink'}`}>{name}</span>
                           <span className="font-mono text-xs text-sub">{tool}</span>
-                          <span className="w-16 text-right font-mono text-xs text-body">{waiting ? '대기 중' : n.done ? sec(n.elapsed) : '진행 중'}</span>
+                          <span className="w-16 text-right font-mono text-xs text-body">{cut ? '끝나지 않음' : waiting ? '대기 중' : n.done ? sec(n.elapsed) : '진행 중'}</span>
                         </div>
                         {n.type === 'agent' && agentCalls.length > 0 && (
                           <ul className="m-0 mb-1 ml-6 flex list-none flex-col gap-1 p-0">
@@ -405,10 +489,30 @@ export default function Demo() {
                     </li>
                   ))}
                 </ol>
+                <ToolCards calls={calls} ended={ended} />
+                </div>
               </section>
             )}
 
-            {agentText && phase !== 'done' && phase !== 'rejected' && (
+            {phase === 'stopped' && (
+              <section className={`${card} p-6`}>
+                <h2 className="m-0 text-lg font-semibold">중지함</h2>
+                <p className="mt-2 text-sm text-[#475060]">
+                  실행을 중지했습니다. 중지를 누르기 전에 시작한 단계 하나는 끝났을 수 있고, 그 뒤에는 새 선별과 학습 키트를 만들지 않습니다. 실제로 무엇이 실행됐는지는 실행 기록에서 확인합니다.
+                </p>
+                {stopNote && <p role="alert" className="mt-2 mb-0 text-sm text-danger">{stopNote}</p>}
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  <button type="button" onClick={reset} className={btnLine}>
+                    새 요청
+                  </button>
+                  <Link to={`/runs?sid=${convId}`} className="text-[13px]">
+                    이 대화의 기록 보기
+                  </Link>
+                </div>
+              </section>
+            )}
+
+            {agentText && phase !== 'done' && phase !== 'rejected' && phase !== 'stopped' && (
               <section className={`${card} p-6`}>
                 <h2 className="m-0 mb-2 text-[15px] font-semibold">에이전트 답변</h2>
                 {form && <p className="mt-0 mb-3 text-[13px] text-sub">개수를 확정하기 전의 답변입니다. 여기의 추천 개수와 근거는 기본 가중치 기준입니다.</p>}

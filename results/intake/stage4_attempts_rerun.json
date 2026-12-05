@@ -1,0 +1,442 @@
+[
+ {
+  "no": "1",
+  "data": "can",
+  "action": "confirm",
+  "chosen": 60,
+  "default": 135,
+  "weights": "1,1,1,1",
+  "conversation_id": "35ac0dcd-f483-430d-a2ce-5f48073c49b8",
+  "workflow": "succeeded",
+  "errors": [],
+  "plans_shown": true,
+  "approval": [
+   "개수 확정 60개 (기본값 135개) 가중치 [1,1,1,1]"
+  ],
+  "select_or_kit_done": 2,
+  "kits": 1,
+  "run_id": "R-20261205-110704-select-daa8",
+  "filter_key": "curated_60",
+  "filter_count": 60,
+  "count_ok": true,
+  "number_check": {
+   "verdict": "pass",
+   "numbers": 83,
+   "unmatched": [],
+   "detail": null
+  }
+ },
+ {
+  "no": "2",
+  "data": "can",
+  "action": "confirm",
+  "chosen": 135,
+  "default": 135,
+  "weights": "1,1,1,1",
+  "conversation_id": "04bd8fa8-4b11-4f79-90b1-b9d85096dda5",
+  "workflow": "succeeded",
+  "errors": [],
+  "plans_shown": true,
+  "approval": [
+   "개수 확정 135개 (기본값 135개) 가중치 [1,1,1,1]"
+  ],
+  "select_or_kit_done": 2,
+  "kits": 1,
+  "run_id": "R-20261205-110725-select-fcc9",
+  "filter_key": "curated_135",
+  "filter_count": 135,
+  "count_ok": true,
+  "number_check": {
+   "verdict": "pass",
+   "numbers": 84,
+   "unmatched": [],
+   "detail": null
+  }
+ },
+ {
+  "no": "3",
+  "data": "can",
+  "action": "confirm",
+  "chosen": 150,
+  "default": 135,
+  "weights": "1,1,1,1",
+  "conversation_id": "aca4d03c-2703-47ed-bde2-ba646b9ec97c",
+  "workflow": "succeeded",
+  "errors": [],
+  "plans_shown": true,
+  "approval": [
+   "개수 확정 150개 (기본값 135개) 가중치 [1,1,1,1]"
+  ],
+  "select_or_kit_done": 2,
+  "kits": 1,
+  "run_id": "R-20261205-110750-select-ce4d",
+  "filter_key": "curated_150",
+  "filter_count": 150,
+  "count_ok": true,
+  "number_check": {
+   "verdict": "pass",
+   "numbers": 90,
+   "unmatched": [],
+   "detail": null
+  }
+ },
+ {
+  "no": "4",
+  "data": "can",
+  "action": "confirm",
+  "chosen": 100,
+  "default": 135,
+  "weights": "1,1,1,1",
+  "conversation_id": "625763e1-791c-4418-b80a-9c81e7259f7a",
+  "workflow": "succeeded",
+  "errors": [],
+  "plans_shown": true,
+  "approval": [
+   "개수 확정 100개 (기본값 135개) 가중치 [1,1,1,1]"
+  ],
+  "select_or_kit_done": 2,
+  "kits": 1,
+  "run_id": "R-20261205-110815-select-1659",
+  "filter_key": "curated_100",
+  "filter_count": 100,
+  "count_ok": true,
+  "number_check": {
+   "verdict": "pass",
+   "numbers": 97,
+   "unmatched": [],
+   "detail": null
+  }
+ },
+ {
+  "no": "5",
+  "data": "can",
+  "action": "confirm",
+  "chosen": 135,
+  "default": 135,
+  "weights": "2,1,1,1",
+  "conversation_id": "59eee87f-3b05-4b1c-bb59-c9f600997e54",
+  "workflow": "succeeded",
+  "errors": [],
+  "plans_shown": true,
+  "approval": [
+   "개수 확정 135개 (기본값 135개) 가중치 [2,1,1,1]"
+  ],
+  "select_or_kit_done": 2,
+  "kits": 1,
+  "run_id": "R-20261205-110841-select-4996",
+  "filter_key": "curated_135",
+  "filter_count": 135,
+  "count_ok": true,
+  "number_check": {
+   "verdict": "pass",
+   "numbers": 73,
+   "unmatched": [],
+   "detail": null
+  }
+ },
+ {
+  "no": "6",
+  "data": "square",
+  "action": "confirm",
+  "chosen": 60,
+  "default": 150,
+  "weights": "1,1,1,1",
+  "conversation_id": "699e399c-f09a-42a7-a50f-391022f8f9e1",
+  "workflow": "succeeded",
+  "errors": [],
+  "plans_shown": true,
+  "approval": [
+   "개수 확정 60개 (기본값 150개) 가중치 [1,1,1,1]"
+  ],
+  "select_or_kit_done": 2,
+  "kits": 1,
+  "run_id": "R-20261205-110924-select-2f7f",
+  "filter_key": "curated_60",
+  "filter_count": 60,
+  "count_ok": true,
+  "number_check": {
+   "verdict": "pass",
+   "numbers": 97,
+   "unmatched": [],
+   "detail": null
+  }
+ },
+ {
+  "no": "7",
+  "data": "square",
+  "action": "confirm",
+  "chosen": 150,
+  "default": 150,
+  "weights": "1,1,1,1",
+  "conversation_id": "1365acc7-b94f-4799-a469-8e114e814eff",
+  "workflow": "succeeded",
+  "errors": [],
+  "plans_shown": true,
+  "approval": [
+   "개수 확정 150개 (기본값 150개) 가중치 [1,1,1,1]"
+  ],
+  "select_or_kit_done": 2,
+  "kits": 1,
+  "run_id": "R-20261205-110953-select-34c4",
+  "filter_key": "curated_150",
+  "filter_count": 150,
+  "count_ok": true,
+  "number_check": {
+   "verdict": "pass",
+   "numbers": 99,
+   "unmatched": [],
+   "detail": null
+  }
+ },
+ {
+  "no": "8",
+  "data": "square",
+  "action": "confirm",
+  "chosen": 200,
+  "default": 150,
+  "weights": "1,1,1,1",
+  "conversation_id": "cefee4ff-ea65-4a7f-b783-5460d57c8714",
+  "workflow": "succeeded",
+  "errors": [],
+  "plans_shown": true,
+  "approval": [
+   "개수 확정 200개 (기본값 150개) 가중치 [1,1,1,1]"
+  ],
+  "select_or_kit_done": 2,
+  "kits": 1,
+  "run_id": "R-20261205-111023-select-1046",
+  "filter_key": "curated_200",
+  "filter_count": 200,
+  "count_ok": true,
+  "number_check": {
+   "verdict": "pass",
+   "numbers": 100,
+   "unmatched": [],
+   "detail": null
+  }
+ },
+ {
+  "no": "9",
+  "data": "square",
+  "action": "confirm",
+  "chosen": 150,
+  "default": 150,
+  "weights": "1,0,1,1",
+  "conversation_id": "60e68a6d-51f8-4f55-a1a0-e67fcbd1a552",
+  "workflow": "succeeded",
+  "errors": [],
+  "plans_shown": true,
+  "approval": [
+   "개수 확정 150개 (기본값 150개) 가중치 [1,0,1,1]"
+  ],
+  "select_or_kit_done": 2,
+  "kits": 1,
+  "run_id": "R-20261205-111051-select-a9a7",
+  "filter_key": "curated_150",
+  "filter_count": 150,
+  "count_ok": true,
+  "number_check": {
+   "verdict": "pass",
+   "numbers": 74,
+   "unmatched": [],
+   "detail": null
+  }
+ },
+ {
+  "no": "10",
+  "data": "lift",
+  "action": "confirm",
+  "chosen": 60,
+  "default": 150,
+  "weights": "1,1,1,1",
+  "conversation_id": "810dc5e0-ada3-435b-a850-3f90f0f4c981",
+  "workflow": "succeeded",
+  "errors": [],
+  "plans_shown": true,
+  "approval": [
+   "개수 확정 60개 (기본값 150개) 가중치 [1,1,1,1]"
+  ],
+  "select_or_kit_done": 2,
+  "kits": 1,
+  "run_id": "R-20261205-111120-select-e6df",
+  "filter_key": "curated_60",
+  "filter_count": 60,
+  "count_ok": true,
+  "number_check": {
+   "verdict": "pass",
+   "numbers": 51,
+   "unmatched": [],
+   "detail": null
+  }
+ },
+ {
+  "no": "11",
+  "data": "lift",
+  "action": "confirm",
+  "chosen": 270,
+  "default": 150,
+  "weights": "1,1,1,1",
+  "conversation_id": "fa5b93e0-7da7-4da6-a111-4ff71701eb85",
+  "workflow": "succeeded",
+  "errors": [],
+  "plans_shown": true,
+  "approval": [
+   "개수 확정 270개 (기본값 150개) 가중치 [1,1,1,1]"
+  ],
+  "select_or_kit_done": 2,
+  "kits": 1,
+  "run_id": "R-20261205-111146-select-25ca",
+  "filter_key": "curated_270",
+  "filter_count": 270,
+  "count_ok": true,
+  "number_check": {
+   "verdict": "pass",
+   "numbers": 44,
+   "unmatched": [],
+   "detail": null
+  }
+ },
+ {
+  "no": "12",
+  "data": "up",
+  "action": "confirm",
+  "chosen": 60,
+  "default": 150,
+  "weights": "1,1,1,1",
+  "conversation_id": "b254e7fe-e977-4b46-804f-c1cb48c19e8d",
+  "workflow": "succeeded",
+  "errors": [],
+  "plans_shown": true,
+  "approval": [
+   "개수 확정 60개 (기본값 150개) 가중치 [1,1,1,1]"
+  ],
+  "select_or_kit_done": 2,
+  "kits": 1,
+  "run_id": "R-20261205-111213-select-7098",
+  "filter_key": "curated_60",
+  "filter_count": 60,
+  "count_ok": true,
+  "number_check": {
+   "verdict": "pass",
+   "numbers": 58,
+   "unmatched": [],
+   "detail": null
+  }
+ },
+ {
+  "no": "13",
+  "data": "up",
+  "action": "confirm",
+  "chosen": 100,
+  "default": 150,
+  "weights": "1,1,1,1",
+  "conversation_id": "48328176-a662-461f-8ec3-cbf07cdc1220",
+  "workflow": "succeeded",
+  "errors": [],
+  "plans_shown": true,
+  "approval": [
+   "개수 확정 100개 (기본값 150개) 가중치 [1,1,1,1]"
+  ],
+  "select_or_kit_done": 2,
+  "kits": 1,
+  "run_id": "R-20261205-111239-select-b8c5",
+  "filter_key": "curated_100",
+  "filter_count": 100,
+  "count_ok": true,
+  "number_check": {
+   "verdict": "pass",
+   "numbers": 49,
+   "unmatched": [],
+   "detail": null
+  }
+ },
+ {
+  "no": "C1",
+  "data": "can",
+  "action": "cancel",
+  "chosen": null,
+  "default": 135,
+  "weights": "1,1,1,1",
+  "conversation_id": "ac9b79cb-61c1-492a-89d2-b1e27c31927a",
+  "workflow": "succeeded",
+  "errors": [],
+  "plans_shown": true,
+  "approval": [
+   "개수 확인 취소"
+  ],
+  "select_or_kit_done": 0,
+  "kits": 0
+ },
+ {
+  "no": "C2",
+  "data": "square",
+  "action": "cancel",
+  "chosen": null,
+  "default": 150,
+  "weights": "1,1,1,1",
+  "conversation_id": "996ff8f9-9790-4100-9546-4353decf3df5",
+  "workflow": "succeeded",
+  "errors": [],
+  "plans_shown": true,
+  "approval": [
+   "개수 확인 취소"
+  ],
+  "select_or_kit_done": 0,
+  "kits": 0
+ },
+ {
+  "no": "S1",
+  "data": "square",
+  "action": "stop_agent",
+  "chosen": null,
+  "default": null,
+  "weights": "1,1,1,1",
+  "conversation_id": "5f3f0bb6-8eb9-45ad-9660-6ca40d9b1271",
+  "workflow": "stopped",
+  "errors": [],
+  "plans_shown": false,
+  "approval": [],
+  "select_or_kit_done": 0,
+  "kits": 0,
+  "stopped": true,
+  "stop_status": 200,
+  "started_after_stop_and_done": 0,
+  "refused": 0
+ },
+ {
+  "no": "S2",
+  "data": "square",
+  "action": "stop_sel",
+  "chosen": null,
+  "default": 150,
+  "weights": "1,1,1,1",
+  "conversation_id": "029c8227-91ee-4a22-aace-5a75e578fb0b",
+  "workflow": "stopped",
+  "errors": [],
+  "plans_shown": true,
+  "approval": [
+   "개수 확정 150개 (기본값 150개) 가중치 [1,1,1,1]"
+  ],
+  "select_or_kit_done": 0,
+  "kits": 0,
+  "stopped": true,
+  "stop_status": 200,
+  "started_after_stop_and_done": 0,
+  "refused": 1
+ },
+ {
+  "no": "A1",
+  "data": "up",
+  "action": "leave",
+  "chosen": null,
+  "default": 150,
+  "weights": "1,1,1,1",
+  "conversation_id": "6ac36b38-5d10-45a9-9e72-490073840813",
+  "workflow": null,
+  "errors": [],
+  "plans_shown": true,
+  "approval": [],
+  "select_or_kit_done": 0,
+  "kits": 0
+ }
+]

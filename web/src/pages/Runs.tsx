@@ -46,7 +46,9 @@ function describe(e: RunEvent): string | null {
     case 'preview':
       return `가중치 미리 보기 · ${e.detail ?? ''}`
     case 'gate_refused':
-      return `확정 없이 선별 막음 · ${e.detail ?? ''}`
+      return `선별·키트 막음 · ${e.detail ?? ''}`
+    case 'stopped':
+      return '사용자가 실행을 중지함'
     case 'agent_log':
       return e.detail ?? '에이전트 기록'
     default:
