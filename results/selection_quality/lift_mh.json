@@ -1,0 +1,47 @@
+{
+ "dataset": "lift_mh",
+ "data_sha256": "d8bc0de2ca48d0b834ab36561182182d101f4e84bfcec365291ec7acf12124dd",
+ "seen_before": "규칙 점검 결과(점수 상위 절반 better 59%)를 봄 (확인용)",
+ "at": "2026-12-05T15:14:28",
+ "results": [
+  {
+   "budget": 150,
+   "n_candidates": 270,
+   "n_selected": 150,
+   "labels": {
+    "worse": 90,
+    "okay": 90,
+    "better": 90
+   },
+   "metrics": {
+    "skilled_rate": {
+     "ours": 0.5466666666666666,
+     "random_seeds": [
+      0.34,
+      0.3466666666666667,
+      0.31333333333333335
+     ],
+     "random_mean": 0.3342466666666667,
+     "random_p95": 0.38,
+     "share_of_random_below_ours": 1.0,
+     "above_all_seeds": true,
+     "above_p95": true
+    },
+    "unskilled_excluded": {
+     "ours": 0.8666666666666667,
+     "random_seeds": [
+      0.4666666666666667,
+      0.5,
+      0.4444444444444444
+     ],
+     "random_mean": 0.44454444444444446,
+     "random_p95": 0.5111111111111111,
+     "share_of_random_below_ours": 1.0,
+     "above_all_seeds": true,
+     "above_p95": true
+    }
+   },
+   "verdict": "무작위보다 숙련 시범을 더 고름"
+  }
+ ]
+}

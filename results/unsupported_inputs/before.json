@@ -1,0 +1,83 @@
+[
+ {
+  "id": "U1",
+  "input": "Panda가 아닌 로봇",
+  "file": "u1_sawyer.hdf5",
+  "upload": "받음",
+  "analyze": "통과",
+  "select": "통과 (선별 10개)",
+  "stopped_before_selection": false
+ },
+ {
+  "id": "U2",
+  "input": "이미지만 있고 상태 값이 없음",
+  "file": "u2_images_only.hdf5",
+  "upload": "받음",
+  "analyze": "KeyError: \"Unable to synchronously open object (object 'object' doesn't exist)\"",
+  "select": "-",
+  "stopped_before_selection": true
+ },
+ {
+  "id": "U3a",
+  "input": "actions가 없음",
+  "file": "u3_no_actions.hdf5",
+  "upload": "받음",
+  "analyze": "KeyError: \"Unable to synchronously open object (object 'actions' doesn't exist)\"",
+  "select": "-",
+  "stopped_before_selection": true
+ },
+ {
+  "id": "U3b",
+  "input": "env_args가 없음",
+  "file": "u3_no_env_args.hdf5",
+  "upload": "받음",
+  "analyze": "KeyError: \"Unable to synchronously open attribute (can't locate attribute: 'env_args')\"",
+  "select": "-",
+  "stopped_before_selection": true
+ },
+ {
+  "id": "U3c",
+  "input": "num_samples가 없음",
+  "file": "u3_no_num_samples.hdf5",
+  "upload": "받음",
+  "analyze": "KeyError: \"Unable to synchronously open attribute (can't locate attribute: 'num_samples')\"",
+  "select": "-",
+  "stopped_before_selection": true
+ },
+ {
+  "id": "U4",
+  "input": "행동이 14차원 (두 팔)",
+  "file": "u4_two_arms.hdf5",
+  "upload": "받음",
+  "analyze": "통과",
+  "select": "통과 (선별 10개)",
+  "stopped_before_selection": false
+ },
+ {
+  "id": "U5a",
+  "input": "HDF5가 아닌 내용 (csv를 .hdf5로)",
+  "file": "u5_table.hdf5",
+  "upload": "거절: HDF5 파일이 아닙니다",
+  "analyze": "-",
+  "select": "-",
+  "stopped_before_selection": true
+ },
+ {
+  "id": "U5b",
+  "input": "data 그룹이 없는 HDF5",
+  "file": "u5_other_hdf5.hdf5",
+  "upload": "거절: robomimic 형식이 아닙니다 (data 그룹에 시범이 없음)",
+  "analyze": "-",
+  "select": "-",
+  "stopped_before_selection": true
+ },
+ {
+  "id": "U5c",
+  "input": "zip 파일",
+  "file": "u5_archive.zip",
+  "upload": "거절: 파일 이름은 영문·숫자·_.- 로 된 .hdf5만 받습니다",
+  "analyze": "-",
+  "select": "-",
+  "stopped_before_selection": true
+ }
+]
