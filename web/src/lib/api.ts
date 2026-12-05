@@ -140,6 +140,7 @@ export type Judgement = {
   title: string
   dataset: string
   budget: number
+  all_selected?: boolean
   epoch: number
   platform?: string | null
   rates: Partial<Record<'curated' | 'random' | 'train', Rate>>

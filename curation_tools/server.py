@@ -193,8 +193,7 @@ def analyze_data(dataset: str = "can_mh", grid: int = 3, file_name: str | None =
         out = A.run(path, out_root=RUNS_ROOT, grid=grid, run_id=_new_run_id("analyze"),
                     label=_upload_name(path) if file_name else None)
         summary = json.loads((out / "analysis_summary.json").read_text(encoding="utf-8"))
-        rec = E.recommend(summary["dataset"]["name"])
-        summary["recommend"] = {k: rec[k] for k in ("budget", "basis", "reason")}
+        summary["recommend"] = _recommendation(summary["dataset"]["name"], summary["dataset"].get("n_candidates"))
         if report["warnings"]:
             summary["intake_warnings"] = report["warnings"]
         return summary
@@ -236,6 +235,15 @@ def recommend_budget(dataset: str, budget: int | None = None, session_id: str | 
     return _traced("recommend_budget", {"dataset": dataset, "budget": budget}, session_id, work)
 
 
+def _recommendation(name: str, n_candidates: int | None) -> dict:
+    """추천 개수와 이유. 추천이 없고 후보가 기본값보다 적으면 기본값을 후보 수로 적는다."""
+    rec = E.recommend(name)
+    reason = rec["reason"]
+    if not rec["budget"] and n_candidates and n_candidates < E.DEFAULT_BUDGET:
+        reason = reason.replace(f"기본값 {E.DEFAULT_BUDGET}개를 쓰며", f"기본값은 선별 후보 수인 {n_candidates}개이며")
+    return {"budget": rec["budget"], "basis": rec["basis"], "reason": reason}
+
+
 def _ts(e: dict) -> float:
     return dt.datetime.fromisoformat(e["ts"]).timestamp()
 
@@ -273,15 +281,15 @@ def pending_analysis(budget: int = 0, since_ts: float = 0, session_id: str | Non
             return {"status": "none"}
         summary = json.loads((_run_dir(last) / "analysis_summary.json").read_text(encoding="utf-8"))
         name = summary["dataset"]["name"]
-        rec = E.recommend(name)
         n_cand = summary["dataset"].get("n_candidates") or 270
+        rec = _recommendation(name, n_cand)
         default, note = P.default_budget(name, n_cand, budget)
         opts = P.options(name, n_cand)
         write_event({"session_id": session_id, "tool": "pending_analysis", "event": "plans_shown", "run_id": last,
                      "budgets": [o["budget"] for o in opts], "default": default})
         return {"status": "pending", "run_id": last, "dataset": name, "n_candidates": n_cand,
                 "split_note": summary["dataset"].get("split_note"), "diagnosis": summary.get("diagnosis"),
-                "recommend": {k: rec[k] for k in ("budget", "basis", "reason")}, "requested": budget or None,
+                "recommend": rec, "requested": budget or None,
                 "default_budget": default, "default_note": note, "lookup": E.lookup(name, default), "plans": opts,
                 "plans_md": P.options_md(opts), "methods_md": P.methods_md(name, default),
                 "rule_check": summary.get("rule_check"), "intake_warnings": warnings}
@@ -339,7 +347,7 @@ def select_demos(analysis_run_id: str | None = None, budget: int = 0, seed: int 
     # 개수 확인 카드는 추천 개수를 기본값으로 넣는다. 그대로 확정하면 요청이 아니라 추천으로 표기한다
     basis = "추천 (근거표)" if budget and budget == rec["budget"] else "요청"
     if not budget:
-        budget, basis = (rec["budget"], "추천 (근거표)") if rec["budget"] else (S.DEFAULT_BUDGET, "기본값 (근거 없음)")
+        budget, basis = (rec["budget"], "추천 (근거표)") if rec["budget"] else (min(S.DEFAULT_BUDGET, n_cand), "기본값 (근거 없음)")
     if not 10 <= budget <= n_cand:
         raise ValueError(f"고를 개수는 10~{n_cand} 사이여야 합니다 (입력 {budget}개, 선별 후보 {n_cand}개)")
     _require_confirmation(session_id, analysis_run_id, budget)

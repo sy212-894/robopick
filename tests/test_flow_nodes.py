@@ -145,3 +145,10 @@ def test_all_data_is_not_called_a_selection():
     said = run("rep_clean", text="데이터의 선별을 완료했습니다.", head=k["head"])["text"]
     assert "선별은 하지 않았습니다" in said and "선별을 완료" not in said
     assert run("rep_clean", text="60개를 골랐습니다.", head="60개로 골랐습니다")["text"] == "60개를 골랐습니다."
+    failed = run("kit_md", kit=[{"status": "no_target", "detail": "x"}], sel=sel, pend=[{}])
+    assert "(선별 안 함)" not in failed["head"]
+    assert run("rep_clean", text="키트를 만들지 못했습니다.", head=failed["head"])["text"] == "키트를 만들지 못했습니다."
+    res = [{"kind": "check", "title": "결과 확인", "dataset": "can_mh", "budget": 270, "epoch": 400, "all_selected": True,
+            "rates": {"train": {"rate": 0.5, "success": 1, "rollouts": 2, "ci95": [0.1, 0.9]}}}]
+    md = run("res_md", res=res)["md"]
+    assert "전체 270개 (선별 안 함)" in md and "선별 270개" not in md

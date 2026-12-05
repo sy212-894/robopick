@@ -75,7 +75,13 @@ def judge(doc: dict, runs_root: Path) -> dict:
            "epoch": int(final), "platform": doc.get("platform"), "kit": doc.get("kit"), "rates": rates}
     if not roles["curated"]:
         raise ValueError("선별 묶음 결과가 없다")
-    if roles["random"] or roles["train"]:
+    # 후보를 모두 쓴 계획은 선별한 것이 없으므로 "전체" 결과로만 확인한다
+    everything = "train" in plan["sets"] and budget == len(plan["sets"]["train"])
+    if everything:
+        out.update(kind="check", title="결과 확인", all_selected=True,
+                   note="후보 전체를 학습한 결과입니다 (선별 안 함). 학습이 제대로 돌았는지 점검하는 수준입니다")
+        out["rates"] = {"train": rates["curated"]}
+    elif roles["random"] or roles["train"]:
         rep = T.paired_report({"epoch": int(final), "runs": runs})
         n_seeds = len({r["seed"] for r in runs.values()})
         out.update(kind="effect", title="선별 효과 판정", label=rep["label"],

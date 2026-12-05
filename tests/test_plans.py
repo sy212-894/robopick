@@ -13,6 +13,7 @@ from starlette.testclient import TestClient
 
 from analysis import unsupported_inputs as U
 from curation_tools import check_report as C
+from curation_tools import judge as J
 from curation_tools import plans as P
 from curation_tools import server as srv
 from curation_tools import train_eval as T
@@ -102,6 +103,7 @@ async def test_selection_needs_matching_confirmation(isolated):
         n = p["n_candidates"]
         assert p["status"] == "pending" and budgets(p["plans"])[-1] == n and p["default_budget"] <= n
         assert "근거 없음" in p["plans_md"] and "몇 개를 고를지" in p["plans_md"] and "어떻게 학습할지" in p["methods_md"]
+        assert "150개를 쓰며" not in p["recommend"]["reason"] + a["recommend"]["reason"] and f"{n}개이며" in p["recommend"]["reason"]
 
         async def refused(budget, sid="c"):
             res = await s.call_tool("select_demos", {"budget": budget, "session_id": sid, "analysis_run_id": a["run_id"]})
@@ -148,6 +150,11 @@ async def test_selecting_all_candidates(isolated):
         kit = await call(s, "build_kit", {"session_id": "all"})
     assert kit["status"] == "ok" and [f for f in kit["kit_files"] if f.endswith(".ipynb")] == ["train_curated.ipynb"]
     assert kit["kit_files"]["train_curated.ipynb"]["title"] == "전체 데이터로 학습"
+    plan = json.loads((isolated / "runs" / sel["run_id"] / "plan" / "plan.json").read_text(encoding="utf-8"))
+    doc = {"fingerprint": plan["fingerprint"], "run_id": plan["run_id"], "mode": "main", "eval_seed": 12345, "policy_seed": "EVAL_SEED+i",
+           "runs": {"a": {"set": f"curated_{n}", "seed": 1, "by_epoch": {str(plan["config"]["num_epochs"]): {"outcomes": [1, 0, 1]}}}}}
+    judged = J.judge(doc, isolated / "runs")
+    assert judged["kind"] == "check" and judged["all_selected"] and list(judged["rates"]) == ["train"] and "선별 안 함" in judged["note"]
     out = isolated / "runs" / kit["run_id"] / "kit"
     assert not (out / "train_compare.ipynb").exists() and "train_compare" not in (out / "README.txt").read_text(encoding="utf-8")
 

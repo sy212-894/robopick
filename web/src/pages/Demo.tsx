@@ -664,7 +664,7 @@ function ResultUpload({ sid }: { sid: string }) {
           <div className="flex flex-wrap items-center gap-2.5">
             <h3 className="m-0 text-[15px] font-semibold">{res.title}</h3>
             <span className="text-[13px] text-sub">
-              {res.dataset} · 선별 {res.budget}개 · {res.epoch} epoch{res.platform ? ` · ${res.platform}` : ''}
+              {res.dataset} · {res.all_selected ? `전체 ${res.budget}개 (선별 안 함)` : `선별 ${res.budget}개`} · {res.epoch} epoch{res.platform ? ` · ${res.platform}` : ''}
             </span>
           </div>
           <table className="mt-3 w-full max-w-[520px] border-collapse text-sm tabular-nums">
