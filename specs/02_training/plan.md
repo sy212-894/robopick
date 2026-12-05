@@ -23,3 +23,9 @@
 - 규칙의 순서: train이 15/30 이상인 epoch 없음, 가장 높은 값 10/30도 12/30 미만. 그래서 B1b를 중단하고 B1(600 epoch)이 주 판정이다
 - 2000 epoch까지 늘려도 train의 성공률은 오르지 않았다. 시험 30번, 시드 1개의 파일럿이라 선별 효과에 대해서는 아무 말도 하지 않는다
 - 5, 6번 계획(B1b 본 실험 노트북, judge_epoch)은 하지 않는다. 다음은 B1 본 실험이다
+
+## 2026-12-05 시험 길이 진단
+
+- robomimic 등록값(Square MH 500 step)과 다른 400 step으로 시험해 온 것을 확인했다
+- 파일럿 모델 10개를 최대 500 step으로 다시 시험한다 (kaggle/08_square_horizon_check.ipynb, GPU 예상 약 1.5시간)
+- 규칙과 B1의 시험 길이(500 step)는 결과를 보기 전에 judgement_rules.md에 적었다
