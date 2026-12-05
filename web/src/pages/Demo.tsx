@@ -620,7 +620,7 @@ function Confirm({ diag, form, sid, busy, action, onDecide }: {
       )}
       {custom && (
         <p role="status" className="mt-3 mb-0 rounded-md bg-line-soft px-3.5 py-2.5 text-[13px] text-ink">
-          {seen?.key === key ? seen.text : '바뀌는 시범 수 계산 중'} · <b>근거 없음</b>: 추천 개수와 실험 결과는 기본 가중치의 것이라 이번 선별에는 해당하지 않습니다.
+          {!(Number.isInteger(Number(value)) && Number(value) >= 10) ? '고를 개수를 넣으면 바뀌는 시범 수를 보여 줍니다' : seen?.key === key ? seen.text : '바뀌는 시범 수 계산 중'} · <b>근거 없음</b>: 추천 개수와 실험 결과는 기본 가중치의 것이라 이번 선별에는 해당하지 않습니다.
         </p>
       )}
       {diag?.methods_md && (
