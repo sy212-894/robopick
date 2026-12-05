@@ -236,15 +236,15 @@ function CanExp() {
 
 // ---------- Square: 묶음별 성공률 + 비교 표 ----------
 
+// 주 결과: B1 재실험 (results/stage2/b1, 600 epoch, 시험 500 step, 새 위치 100회, 시드 3). 이전 결과는 아래에 따로 적고 합산하지 않는다
 const SQ_SETS: [string, number, string, boolean][] = [
-  ['선별 150', 28.7, '11 / 15 / 17', true],
-  ['전체 270', 20.0, '7 / 8 / 15', false],
-  ['무작위 150', 18.0, '5 / 13 / 9', false],
+  ['선별 150', 36.7, '37 / 35 / 38', true],
+  ['전체 270', 42.3, '38 / 30 / 59', false],
+  ['무작위 150', 32.3, '22 / 43 / 32', false],
 ]
 const SQ_ROWS: [string, string, string, boolean][] = [
-  ['무작위 대비', '+10.7%p', '높음 · 시드 3개 모두', true],
-  ['전체 대비', '+8.7%p', '전체보다 높음', true],
-  ['400 epoch에서 무작위 대비', '+1.1%p', '높음 · 시드 3개 중 2개', false],
+  ['선별 − 무작위', '+4.3%p', '구분 불가 (−3.3 ~ +12.0)', false],
+  ['전체 − 선별', '+5.7%p', '하락 기준 확인 안 됨 (−2.1 ~ +13.5)', false],
 ]
 
 function SquareExp() {
@@ -252,43 +252,46 @@ function SquareExp() {
     <section id="exp" className={sectionCls}>
       <h2 className={h2}>학습 실험</h2>
       <p className={lead}>
-        robomimic BC-RNN. Square는 어려운 동작이기에 400 epoch에서 성공률이 낮아 600 epoch까지 더 많이 학습했고, 시험 50회로 평가했습니다. 같은 시험 위치끼리 짝지어 비교합니다.
+        robomimic BC-RNN, 600 epoch. 처음 보는 시험 위치 100곳에서 최대 500 step으로 평가한 재실험입니다. 같은 시험 위치끼리 짝지어 비교합니다.
       </p>
       <div className="grid gap-8 lg:grid-cols-2">
         <figure className={`${box} m-0`}>
-          <div className="mb-4 text-[15px] font-semibold">묶음별 성공률 (600 epoch, 시드 3 × 시험 50)</div>
+          <div className="mb-4 text-[15px] font-semibold">묶음별 성공률 (600 epoch, 시드 3 × 시험 100)</div>
           <div className="flex flex-col gap-3.5">
             {SQ_SETS.map(([name, v, seeds, ours]) => (
               <div key={name} className="grid grid-cols-[90px_minmax(0,1fr)_64px_110px] items-center gap-3 text-sm">
                 <span className={ours ? 'font-semibold' : ''}>{name}</span>
                 <div className="h-[18px] bg-line-soft">
-                  <div className={`h-[18px] ${ours ? 'bg-accent' : 'bg-field'}`} style={{ width: `${(v / 40) * 100}%` }} />
+                  <div className={`h-[18px] ${ours ? 'bg-accent' : 'bg-field'}`} style={{ width: `${(v / 60) * 100}%` }} />
                 </div>
                 <span className="text-right font-mono">{v.toFixed(1)}%</span>
                 <span className="font-mono text-xs text-sub">{seeds}</span>
               </div>
             ))}
           </div>
-          <figcaption className="mt-3.5 text-[13px] text-sub">오른쪽 숫자는 시드 1 / 2 / 3의 성공 횟수 (각 50회)</figcaption>
+          <figcaption className="mt-3.5 text-[13px] text-sub">오른쪽 숫자는 시드 1 / 2 / 3의 성공 횟수 (각 100회)</figcaption>
         </figure>
         <div className="overflow-hidden rounded-[10px] border border-line">
-          <div className="grid grid-cols-[minmax(0,1fr)_90px_150px] gap-3 bg-paper px-5 py-3 text-[13px] text-sub">
+          <div className="grid grid-cols-[minmax(0,1fr)_70px_190px] gap-3 bg-paper px-5 py-3 text-[13px] text-sub">
             <span>비교</span>
             <span>차이</span>
             <span>결과</span>
           </div>
           {SQ_ROWS.map(([k, v, r, strong]) => (
-            <div key={k} className="grid grid-cols-[minmax(0,1fr)_90px_150px] gap-3 border-t border-line-soft px-5 py-3.5 text-sm">
+            <div key={k} className="grid grid-cols-[minmax(0,1fr)_70px_190px] gap-3 border-t border-line-soft px-5 py-3.5 text-sm">
               <span>{k}</span>
               <span className="font-mono">{v}</span>
               <span className={strong ? 'text-ok-ink' : 'text-body'}>{r}</span>
             </div>
           ))}
           <p className="m-0 border-t border-line-soft px-5 py-3.5 text-[13px] leading-[1.7] text-sub">
-            선별은 세 시드 모두 무작위보다 높았습니다 (+12, +4, +16%p). 데이터를 56%만 쓰고도 전체보다 낮지 않았습니다.
+            괄호는 95% 신뢰구간(%p)입니다. 시드별 선별 − 무작위는 +15, −8, +6%p로 방향이 엇갈렸고, 이 결과로는 선별이 낫다고 말할 수 없습니다.
           </p>
         </div>
       </div>
+      <p className="mt-5 mb-0 text-[13px] leading-[1.7] text-sub">
+        이전 결과 (2026-10-12, 600 epoch, 시험 400 step, 50회): 선별 28.7%, 무작위 18.0%, 전체 20.0%로 선별이 무작위보다 +10.7%p 높았습니다. 새 위치의 재실험에서는 확인되지 않았습니다. 시험 조건이 달라 위 결과와 합산하지 않습니다.
+      </p>
     </section>
   )
 }
@@ -366,9 +369,9 @@ const DETAILS: Record<string, Detail> = {
     title: 'Square · 여러 사람',
     intro: '사각 너트를 집어 기둥에 끼우는 robomimic 작업. Can보다 정밀한 작업이라 시범도 깁니다. 숙련도가 다른 6명이 모은 성공 시범 300개(학습 후보 270, 검증 30)를 사용합니다.',
     stats: [
-      { label: '추천 개수', value: '150', note: '후보의 56%, 하락 기준 충족' },
-      { label: '선별 vs 무작위 150', value: '29 / 18%', note: '+10.7%p 높음' },
-      { label: '전체 270', value: '20%', note: '선별보다 낮음' },
+      { label: '기본 개수', value: '150', note: '추천 근거는 확인 안 됨' },
+      { label: '선별 vs 무작위 150', value: '37 / 32%', note: '+4.3%p, 구분 불가' },
+      { label: '전체 270', value: '42%', note: '하락 기준 확인 안 됨' },
       { label: '규칙 점검', value: '−0.71', note: '품질 점수와 숙련도 상관' },
     ],
     object: '너트',
