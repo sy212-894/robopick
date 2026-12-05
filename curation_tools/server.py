@@ -1,5 +1,5 @@
 """curation-tools MCP 서버: suggest_datasets, analyze_data, recommend_budget, pending_analysis, select_demos, review_selection, build_kit,
-judge_results, train_evaluate, log_event를 Dify 같은 MCP 클라이언트에 도구로 제공한다.
+judge_results, train_evaluate, verify_report, log_event를 Dify 같은 MCP 클라이언트에 도구로 제공한다.
 
 - 주소: http://127.0.0.1:8800/mcp (Dify 컨테이너에서는 http://host.docker.internal:8800/mcp)
 - 도구 인자는 LLM이 정하므로 파일 경로를 직접 받지 않는다. 데이터는 이름(DATASETS, 목록에 있고 내려받은 파일)으로 고르거나
@@ -24,6 +24,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 
 from curation_tools import analyze as A
+from curation_tools import check_report as C
 from curation_tools import evidence as E
 from curation_tools import judge as J
 from curation_tools import kit as K
@@ -226,6 +227,29 @@ def pending_analysis(budget: int = 0, since_ts: float = 0, session_id: str | Non
                 "default_budget": default, "lookup": E.lookup(name, default), "rule_check": summary.get("rule_check")}
 
     return _traced("pending_analysis", {"budget": budget}, session_id, work)
+
+
+@mcp.tool()
+def verify_report(answer: str, session_id: str | None = None) -> str:
+    """보고 문장의 숫자를 이 대화의 실행 기록·근거표와 대조해, 보고 아래에 붙일 결과 문장을 돌려준다.
+
+    answer: 사용자에게 보낼 보고 전체 (20000자 이내).
+    session_id: 대화 ID. 이 대화에서 만든 실행 기록만 원본으로 쓴다.
+    """
+    _check_session(session_id)
+    if len(answer) > 20000:
+        raise ValueError("answer는 20000자 이내")
+    out = {}
+
+    def work() -> dict:
+        ids = C.run_ids(session_id, EVENTS_PATH) if session_id and EVENTS_PATH.exists() else []
+        out.update(C.check(answer, ids, RUNS_ROOT))
+        write_event({"session_id": session_id, "tool": "verify_report", "event": "number_check",
+                     "numbers": out["numbers"], "checked": out["checked"], "unmatched": out["unmatched"]})
+        return {}
+
+    _traced("verify_report", {"chars": len(answer)}, session_id, work)
+    return C.footer(out)
 
 
 @mcp.tool()

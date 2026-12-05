@@ -42,7 +42,7 @@ async def test_tools_listed():
     async with create_connected_server_and_client_session(srv.mcp._mcp_server) as s:
         names = {t.name for t in (await s.list_tools()).tools}
     assert names == {"suggest_datasets", "analyze_data", "recommend_budget", "pending_analysis", "select_demos", "review_selection", "build_kit", "judge_results",
-                     "train_evaluate", "log_event"}
+                     "train_evaluate", "verify_report", "log_event"}
 
 
 async def test_analyze_then_select(isolated):
