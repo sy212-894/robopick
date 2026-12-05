@@ -6,6 +6,7 @@
 API
   GET  /api/health                 Dify(키 확인 포함)·도구 서버 연결 상태
   GET  /api/support                지원 범위 (첫 화면의 표, 접수 점검과 같은 파일)
+  GET  /api/formats, /api/formats/{id}  진단만 하는 새 형식(LIBERO, LeRobot)의 목록과 진단
   POST /api/chat                   {query, conversation_id?} → Dify 이벤트 실시간 흐름 (SSE)
   POST /api/approve                {form_token, action, workflow_run_id, conversation_id, inputs?} → 이어지는 흐름 + final_message
   POST /api/stop                   {task_id, conversation_id} → 중지를 기록하고 Dify 실행을 멈춘다
@@ -30,12 +31,13 @@ import re
 
 import httpx
 from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 from starlette.staticfiles import StaticFiles
 
-from curation_tools import intake, judge
+from curation_tools import formats, intake, judge
 from curation_tools import select_demos
 from webapi import data, dify
 from webapi.config import Settings, load
@@ -124,6 +126,9 @@ async def approve(request: Request):
     if (not isinstance(b.get("action"), str) or not b.get("form_token") or not b.get("workflow_run_id")
             or not isinstance(inputs, dict) or not all(isinstance(v, str) and len(v) <= 200 for v in inputs.values())):
         return JSONResponse({"detail": "form_token, workflow_run_id, action, inputs(문자열 값)가 필요합니다"}, status_code=400)
+    # 가중치 칸이 생기기 전의 화면이 열려 있으면 weights를 보내지 않아 Dify가 거절한다. 그 화면에는 바꿀 칸이 없으므로 기본값을 넣는다
+    if "budget" in inputs and not inputs.get("weights"):
+        inputs = {**inputs, "weights": "1,1,1,1"}
     stream = dify.approve_stream(settings.dify_api_base, settings.dify_api_key, b["form_token"], b["action"],
                                  b["workflow_run_id"], b.get("conversation_id") or "", inputs)
     return StreamingResponse(stream, media_type="text/event-stream", headers=SSE_HEADERS)
@@ -328,19 +333,36 @@ async def support(request: Request) -> JSONResponse:
     return JSONResponse(intake.support())
 
 
+async def format_list(request: Request) -> JSONResponse:
+    return JSONResponse({"sources": await run_in_threadpool(formats.listing, settings.raw_root)})
+
+
+async def format_detail(request: Request) -> JSONResponse:
+    try:
+        found = await run_in_threadpool(formats.detail, settings.raw_root, request.path_params["id"])
+    except ValueError as e:
+        return JSONResponse({"detail": str(e)}, status_code=422)
+    if found is None:
+        return JSONResponse({"detail": "없는 데이터입니다"}, status_code=404)
+    return JSONResponse(found)
+
+
 async def spa(request: Request):
     """빌드한 화면이 있으면 그 index.html을 돌려준다 (새로고침해도 /demo 같은 주소가 열리게)."""
     if request.url.path.startswith("/api/"):
         return JSONResponse({"detail": "없는 API입니다"}, status_code=404)
     index = settings.web_dist / "index.html"
     if index.exists():
-        return FileResponse(index)
+        # 화면을 다시 빌드한 뒤에도 브라우저가 예전 index.html(예전 화면)을 쓰지 않게, 열 때마다 새 판인지 확인하게 한다
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
     return JSONResponse({"detail": "화면이 빌드되지 않았습니다. web 폴더에서 npm run dev 또는 npm run build"}, status_code=404)
 
 
 routes = [
     Route("/api/health", health),
     Route("/api/support", support),
+    Route("/api/formats", format_list),
+    Route("/api/formats/{id}", format_detail),
     Route("/api/chat", chat, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]),
     Route("/api/stop", stop, methods=["POST"]),

@@ -1,6 +1,4 @@
 import { Link } from 'react-router-dom'
-import { getSupport } from '../lib/api'
-import { useApi } from '../lib/fmt'
 
 // 소개: 무엇을 하는지, 어떻게 쓰는지, 무엇을 주는지. 오른쪽 카드는 Can MH로 선별을 요청했을 때 실제로 나오는 분석 결과다
 
@@ -87,7 +85,6 @@ export default function Home() {
         </div>
       </section>
 
-      <SupportRange />
 
       <section className="mx-auto max-w-[1200px] px-8 pt-14 pb-10">
         <h2 className="m-0 mb-8 text-[30px] font-bold">이런 고민, 한 번쯤 해보시지 않았나요?</h2>
@@ -146,43 +143,5 @@ export default function Home() {
         </div>
       </section>
     </main>
-  )
-}
-
-// 첫 화면의 지원 범위. 내용은 접수 점검과 같은 파일(support.json)에서 온다
-const GROUP_STYLE = {
-  yes: 'border-t-ok',
-  partial: 'border-t-accent',
-  no: 'border-t-danger',
-  unknown: 'border-t-muted',
-}
-
-function SupportRange() {
-  const { data, error } = useApi(getSupport)
-  return (
-    <section aria-label="지원 범위" className="mx-auto max-w-[1200px] px-8 pt-16">
-      <h2 className="m-0 mb-2 text-[30px] font-bold">시작하기 전에: 되는 것과 안 되는 것</h2>
-      {error && <p role="alert" className="text-sm text-danger">지원 범위를 불러오지 못했습니다. 중계 서버가 켜져 있는지 확인해 주세요.</p>}
-      {data && (
-        <>
-          <p className="m-0 mb-6 text-base text-sub">읽는 형식: {data.format}. 지원하지 않는 데이터는 선별 전에 이유와 대안을 알려 드립니다.</p>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {data.groups.map((g) => (
-              <div key={g.key} className={`rounded-[10px] border border-t-4 border-line p-5 ${GROUP_STYLE[g.key]}`}>
-                <h3 className="m-0 mb-3 text-[17px] font-semibold">{g.title}</h3>
-                <ul className="m-0 flex list-none flex-col gap-3 p-0">
-                  {g.rows.map((r) => (
-                    <li key={r.item}>
-                      <div className="text-sm font-medium">{r.item}</div>
-                      <div className="text-[13px] leading-[1.6] text-sub">{r.detail}</div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-    </section>
   )
 }

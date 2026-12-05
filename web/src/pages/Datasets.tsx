@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { getFormats } from '../lib/api'
+import { useApi } from '../lib/fmt'
 
 // 데이터셋 목록: robomimic 12종. 상세 페이지가 있는 데이터(DETAIL)만 누를 수 있다
 
@@ -64,6 +66,40 @@ function CardBody({ d, link }: { d: Item; link: boolean }) {
   )
 }
 
+// 내 컴퓨터에 받아 둔 LIBERO·LeRobot 데이터 (진단만)
+function DiagnosisOnly() {
+  const { data, error } = useApi(getFormats)
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap items-baseline gap-3">
+        <h2 className="m-0 text-[22px] font-bold">LIBERO, LeRobot</h2>
+        <span className="text-sm text-sub">선별 조건이 맞지 않아 데이터셋 진단만 가능합니다.</span>
+      </div>
+      {error && <p role="alert" className="text-sm text-danger">목록을 불러오지 못했습니다. 중계 서버가 켜져 있는지 확인해 주세요.</p>}
+      {data && data.sources.length === 0 && <p className="text-sm text-sub">받아 둔 데이터가 없습니다.</p>}
+      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+        {data?.sources.map((s) => {
+          const body = (
+            <>
+              <div className="mb-3 text-[17px] font-semibold">{s.name}</div>
+              <div className="border-t border-line-soft pt-3 text-sm text-body">
+                {s.format === 'libero' ? 'LIBERO' : 'LeRobot'} · {s.error ? `읽지 못했습니다: ${s.error}` : `시범 ${s.n_demos}개`}
+              </div>
+            </>
+          )
+          return s.error ? (
+            <div key={s.id} className="rounded-[10px] border border-line p-[22px]">{body}</div>
+          ) : (
+            <Link key={s.id} to={`/formats/${s.id}`} className="block rounded-[10px] border border-line p-[22px] text-ink transition-colors hover:border-ink hover:no-underline">
+              {body}
+            </Link>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 export default function Datasets() {
   const [chip, setChip] = useState('전체')
   const shown = chip === '전체' ? GROUPS : GROUPS.filter((g) => g.task === chip)
@@ -121,6 +157,7 @@ export default function Datasets() {
             </div>
           </div>
         ))}
+        {chip === '전체' && <DiagnosisOnly />}
         <div className="flex flex-wrap items-center justify-between gap-6 rounded-[10px] border border-dashed border-field p-7">
           <div>
             <div className="mb-1.5 text-xl font-semibold">내 데이터</div>

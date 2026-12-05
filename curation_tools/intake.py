@@ -4,7 +4,7 @@
 웹 첫 화면(/api/support)도 같은 파일을 읽는다.
 
 막는 것: U1 다른 로봇, U2 이미지만 있는 파일, U3 필수 항목 빠짐, U4 다른 행동 구성, U5 robomimic 구조가 아님,
-TASK 지원하지 않는 작업, FEW 시범이 너무 적음.
+TASK 지원하지 않는 작업, FEW 시범이 너무 적음, LIBERO 진단만 하는 형식(선별은 막고 진단을 보여 준다).
 """
 from __future__ import annotations
 
@@ -99,9 +99,29 @@ def _demos(data: h5py.Group, names: list[str], rules: dict, problems: list, info
     info["action_dim"] = sorted(dims)[0] if len(dims) == 1 else None
 
 
+def _libero_report(path: Path) -> dict | None:
+    """LIBERO 파일이면 선별은 막고 진단을 안내에 담는다. 아니거나 진단을 못 하면 None (보통의 점검으로)."""
+    from curation_tools import libero
+
+    if not libero.is_libero(path):
+        return None
+    try:
+        d = libero.diagnose(path)
+    except (OSError, KeyError, RuntimeError, TypeError, ValueError, AttributeError):
+        return None
+    p = problem("LIBERO", "LIBERO 형식입니다. 진단만 하고 선별, 추천 개수, 학습 키트는 만들지 않습니다",
+                "선별과 학습 키트가 필요하면 robomimic 형식의 Panda 데이터를 사용해 주세요")
+    text = "\n".join(["## 이 데이터는 진단만 합니다", "", p["reason"] + ".", "", libero.message_md(d)])
+    return {"supported": False, "problems": [p], "warnings": [], "message_md": text,
+            "info": {"file": path.name, "format": "libero", "n_demos": d["n_demos"]}}
+
+
 def check(path: Path) -> dict:
     """파일 하나를 점검한다. 반환: supported, problems(이유와 대안), warnings, info, message_md(사용자에게 보여줄 안내)."""
     path = Path(path)
+    diagnosis_only = _libero_report(path)
+    if diagnosis_only:
+        return diagnosis_only
     rules = support()["rules"]
     problems: list[dict] = []
     warnings: list[str] = []
