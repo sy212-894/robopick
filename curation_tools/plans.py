@@ -98,8 +98,8 @@ def methods(dataset: str, budget: int = E.DEFAULT_BUDGET) -> list[dict]:
     epochs, early = c["num_epochs"], c["early_eval_epoch"]
     formal, quick, confirm = method_minutes(dataset, budget)
     rows = [("formal", "정식", epochs, f"{early} epoch에서 30번, 마지막에 100번", formal, "판정에 쓰는 학습"),
-            ("quick", "빠른 시험", epochs, "마지막에만 30번", quick, "시험이 적어 오차가 큼 (키트에 추가 예정)"),
-            ("confirm", "확인 학습", early, "마지막에 30번", confirm, "돌아가는지 확인용, 판정 안 함, 근거 없음 (키트에 추가 예정)")]
+            ("quick", "빠른 시험", epochs, "마지막에만 30번", quick, "train_quick.ipynb · 시험이 적어 오차가 큼, 5%p 하락 판정 안 함"),
+            ("confirm", "확인 학습", early, "마지막에 30번", confirm, "train_confirm.ipynb · 돌아가는지 확인용, 판정 안 함, 근거 없음")]
     return [{"key": k, "title": t, "epochs": e, "evals": v, "minutes": m, "compare_minutes": m * 3, "note": n}
             for k, t, e, v, m, n in rows]
 
@@ -110,4 +110,14 @@ def methods_md(dataset: str, budget: int) -> str:
     lines += [f"| {m['title']} | {m['epochs']} epoch | {m['evals']} | 약 {m['minutes']}분 | 약 {m['compare_minutes']}분 | {m['note']} |"
               for m in methods(dataset, budget)]
     small = " 개수가 적으면 성공률이 낮아 시험이 길어질 수 있습니다." if budget <= SMALL else ""
-    return "\n".join(lines + ["", TIME_NOTE + small])
+    lines += ["", TIME_NOTE + small + " 확인 학습의 3묶음 시간은 60개·고른 개수·전체 기준이며, 추천 개수가 따로 있으면 묶음이 하나 늘어납니다."]
+    note = no_evidence_note(dataset)
+    return "\n".join(lines + (["", note] if note else []))
+
+
+def no_evidence_note(dataset: str, doc: dict | None = None) -> str:
+    """학습 실험이 하나도 없는 데이터에 항상 붙이는 안내 (확인 카드, 보고, 키트 사용법)."""
+    if any(r["dataset"] == dataset for r in (doc or E.load())["rows"]):
+        return ""
+    return ("**근거 없음: 이 데이터는 학습 실험이 없습니다.** 먼저 확인 학습 노트북(train_confirm.ipynb)으로 학습이 돌아가는지 확인하세요 "
+            "(판정은 하지 않습니다). 시뮬레이터가 없는 실제 로봇 데이터는 성공률을 잴 수 없습니다.")

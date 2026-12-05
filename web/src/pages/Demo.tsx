@@ -705,7 +705,7 @@ function ResultUpload({ sid, reweighted }: { sid: string; reweighted: boolean })
     setErr(null)
     setRes(null)
     if (!f.name.endsWith('.json')) {
-      setErr('노트북이 만든 결과 파일(results_main_<지문>.json)을 골라 주세요')
+      setErr('노트북이 만든 결과 파일(results_main·quick·confirm_<지문>.json)을 골라 주세요')
       return
     }
     setBusy(true)
@@ -724,7 +724,7 @@ function ResultUpload({ sid, reweighted }: { sid: string; reweighted: boolean })
     <section aria-label="학습 결과 올리기" className={`${card} p-6`}>
       <h2 className="m-0 text-lg font-semibold">학습 결과 올리기</h2>
       <p className="mt-1.5 mb-0 text-sm text-[#475060]">
-        노트북이 끝나면 결과 폴더(curation_results)의 결과 파일을 올립니다. 비교 학습이면 선별 효과를 판정하고, 선별만 학습했으면 {reweighted ? '성공률만 보여 줍니다 (가중치를 바꾼 선별은 비교할 실험이 없습니다).' : '성공률과 우리 실험의 비슷한 결과를 보여 줍니다.'}
+        노트북이 끝나면 결과 폴더(curation_results)의 결과 파일을 올립니다. 비교 학습이면 선별 효과를 판정하고, 선별만 학습했으면 {reweighted ? '성공률만 보여 줍니다 (가중치를 바꾼 선별은 비교할 실험이 없습니다).' : '성공률을 보여 주고, 우리가 실험한 데이터면 비슷한 결과를 함께 보여 줍니다.'} 빠른 시험과 확인 학습의 결과 파일도 여기에 올립니다.
       </p>
       <label className="mt-4 inline-flex h-10 cursor-pointer items-center rounded-md border border-field bg-white px-4 text-sm text-ink">
         {busy ? '판정 중' : '결과 파일 고르기'}
@@ -736,7 +736,7 @@ function ResultUpload({ sid, reweighted }: { sid: string; reweighted: boolean })
           <div className="flex flex-wrap items-center gap-2.5">
             <h3 className="m-0 text-[15px] font-semibold">{res.title}</h3>
             <span className="text-[13px] text-sub">
-              {res.dataset} · {res.all_selected ? `전체 ${res.budget}개 (선별 안 함)` : `선별 ${res.budget}개`} · {res.epoch} epoch{res.platform ? ` · ${res.platform}` : ''}
+              {res.dataset}{res.budget == null ? '' : res.all_selected ? ` · 전체 ${res.budget}개 (선별 안 함)` : ` · 선별 ${res.budget}개`} · {res.epoch} epoch{res.platform ? ` · ${res.platform}` : ''}
             </span>
           </div>
           <table className="mt-3 w-full max-w-[520px] border-collapse text-sm tabular-nums">
@@ -775,6 +775,20 @@ function ResultUpload({ sid, reweighted }: { sid: string; reweighted: boolean })
               ))}
             </ul>
           )}
+          {res.differences && res.differences.length > 0 && (
+            <ul className="mt-4 mb-0 flex list-none flex-col gap-2 p-0 text-sm">
+              {res.differences.map((x) => (
+                <li key={x.label} className="flex flex-wrap items-baseline gap-2.5">
+                  <span className="rounded bg-line-soft px-2 py-0.5 text-xs text-body">{x.text}</span>
+                  <span>{x.label} {pp(x.diff, 1)}</span>
+                  <span className="text-sub">(95% 신뢰구간 {signed(x.ci95[0], 1)} ~ {signed(x.ci95[1], 1)}%p)</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {res.resources && (
+            <p className="mt-3 mb-0 text-[13px] text-sub">GPU 메모리 최대 {res.resources.gpu_memory_peak_mb}MB ({res.resources.gpu_name})</p>
+          )}
           {res.evidence && res.evidence.rows.length > 0 && (
             <div className="mt-4 text-[13px] text-body">
               <div className="text-sub">우리 실험의 비슷한 결과{res.evidence.same_plan ? ' (같은 학습 계획)' : ''}</div>
@@ -798,7 +812,7 @@ function ResultUpload({ sid, reweighted }: { sid: string; reweighted: boolean })
             </div>
           )}
           {res.note && <p className="mt-3 mb-0 text-[13px] text-warn-ink">{res.note}</p>}
-          <p className="mt-3 mb-0 text-xs text-sub">판정은 코드가 같은 시험 위치끼리 짝지어 계산했습니다. 결과는 이 대화의 기록에 남고, 우리 실험 결과는 바꾸지 않습니다.</p>
+          <p className="mt-3 mb-0 text-xs text-sub">{res.kind === 'confirm' ? '성공률은 코드가 계산했습니다.' : '판정과 비교는 코드가 같은 시험 위치끼리 짝지어 계산했습니다.'} 결과는 이 대화의 기록에 남고, 우리 실험 결과는 바꾸지 않습니다.</p>
         </div>
       )}
     </section>

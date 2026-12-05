@@ -1474,35 +1474,42 @@ workflow:
           \ {\"md\": \"이 대화에서 올린 학습 결과가 없습니다. 학습 키트로 학습한 뒤 결과 파일을 웹 화면에 올리면 판정합니다.\"\
           }\n    pct = lambda x: f\"{x['rate']:.0%} ({x['success']}/{x['rollouts']},\
           \ 95% 신뢰구간 {x['ci95'][0]:.0%}~{x['ci95'][1]:.0%})\"\n    names = {\"curated\"\
-          : \"선별\", \"random\": \"무작위\", \"train\": \"전체\"}\n    lines = [f\"## {r.get('title')}\"\
-          , \"\", f\"데이터 {r.get('dataset')} · {'전체' if r.get('all_selected') else\
-          \ '선별'} {r.get('budget')}개{' (선별 안 함)' if r.get('all_selected') else ''}\
-          \ · {r.get('epoch')} epoch · 학습 환경 {r.get('platform') or '-'}\", \"\"]\n\
-          \    lines += [\"| 묶음 | 성공률 |\", \"|---|---|\"]\n    for role, x in (r.get(\"\
-          rates\") or {}).items():\n        lines.append(f\"| {names.get(role, role)}\
-          \ | {pct(x)} |\")\n    if r.get(\"kind\") == \"effect\":\n        lines\
-          \ += [\"\", \"**판정** (같은 시험 위치끼리 짝지은 비교, 코드가 계산)\"]\n        g, d = r.get(\"\
-          gain_vs_random\"), r.get(\"drop_vs_full\")\n        if g:\n            lines.append(f\"\
-          - 선별 - 무작위: {g['diff'] * 100:+.1f}%p (95% 신뢰구간 {g['ci95'][0] * 100:+.1f}~{g['ci95'][1]\
+          : \"선별\", \"random\": \"무작위\", \"train\": \"전체\"}\n    what = \"\" if r.get(\"\
+          budget\") is None else f\" · {'전체' if r.get('all_selected') else '선별'} {r.get('budget')}개{'\
+          \ (선별 안 함)' if r.get('all_selected') else ''}\"\n    lines = [f\"## {r.get('title')}\"\
+          , \"\", f\"데이터 {r.get('dataset')}{what} · {r.get('epoch')} epoch · 학습 환경\
+          \ {r.get('platform') or '-'}\", \"\"]\n    lines += [\"| 묶음 | 성공률 |\", \"\
+          |---|---|\"]\n    for role, x in (r.get(\"rates\") or {}).items():\n   \
+          \     lines.append(f\"| {names.get(role, role)} | {pct(x)} |\")\n    if\
+          \ r.get(\"kind\") == \"effect\":\n        lines += [\"\", \"**판정** (같은 시험\
+          \ 위치끼리 짝지은 비교, 코드가 계산)\"]\n        g, d = r.get(\"gain_vs_random\"), r.get(\"\
+          drop_vs_full\")\n        if g:\n            lines.append(f\"- 선별 - 무작위:\
+          \ {g['diff'] * 100:+.1f}%p (95% 신뢰구간 {g['ci95'][0] * 100:+.1f}~{g['ci95'][1]\
           \ * 100:+.1f}%p) → {g['verdict']}\")\n        if d:\n            lines.append(f\"\
           - 전체 - 선별 (하락 5%p 이내인지): {d['diff'] * 100:+.1f}%p (위쪽 끝 {d['ci95'][1] *\
           \ 100:+.1f}%p) → {'하락 기준 충족' if d.get('confirmed') else '하락 기준 확인 안 됨'}\"\
           )\n        for m in r.get(\"missing\") or []:\n            lines.append(f\"\
-          - {names.get(m, m)} 묶음 결과가 없어 그 비교는 하지 않았습니다\")\n    ev = r.get(\"evidence\"\
-          ) or {}\n    rows = ev.get(\"rows\") or []\n    if rows:\n        how =\
-          \ \"이 데이터의 학습 실험\" if r.get(\"all_selected\") else \"같은 방법으로 고른 학습 실험\"\n\
-          \        lines += [\"\", f\"**우리 실험의 비슷한 결과** ({how})\", \"\"]\n       \
-          \ for e in rows:\n            rt = e.get(\"rates\") or {}\n            part\
-          \ = \", \".join(f\"{names[k]} {v['rate']:.0%}\" for k, v in rt.items() if\
-          \ k in names)\n            lines.append(f\"- {e['dataset']} · {e['budget']}개\
-          \ ({e['experiment']}): {part}\")\n        for m in ev.get(\"reproduce\"\
-          ) or []:\n            same = \" → 우리 실험을 그대로 재현했습니다\" if m[\"same_trials\"\
-          ] == m[\"n\"] else \"\"\n            lines.append(f\"- 같은 학습 계획·같은 시드의 우리\
-          \ 실험({m.get('experiment')}, 시드 {m['seed']}) {m['ours']}과 비교: \"\n      \
-          \                   f\"시험 {m['n']}번 중 {m['same_trials']}번 결과가 같음{same}\"\
-          )\n        if ev.get(\"same_plan\") and not ev.get(\"reproduce\"):\n   \
-          \         lines.append(\"- 같은 학습 계획으로 우리가 한 실험이라 성공률을 직접 비교할 수 있습니다\")\n\
-          \    if r.get(\"note\"):\n        lines += [\"\", r[\"note\"]]\n    return\
+          - {names.get(m, m)} 묶음 결과가 없어 그 비교는 하지 않았습니다\")\n    if r.get(\"differences\"\
+          ):\n        lines += [\"\", \"**같은 시험 위치끼리 짝지은 차이** (코드가 계산)\"]\n      \
+          \  for d in r[\"differences\"]:\n            lines.append(f\"- {d['label']}:\
+          \ {d['diff'] * 100:+.1f}%p (95% 신뢰구간 {d['ci95'][0] * 100:+.1f}~{d['ci95'][1]\
+          \ * 100:+.1f}%p) → {d['text']}\")\n    used = r.get(\"resources\") or {}\n\
+          \    if used.get(\"gpu_memory_peak_mb\"):\n        lines += [\"\", f\"GPU\
+          \ 메모리 최대 {used['gpu_memory_peak_mb']}MB ({used.get('gpu_name')})\"]\n  \
+          \  ev = r.get(\"evidence\") or {}\n    rows = ev.get(\"rows\") or []\n \
+          \   if rows:\n        how = \"이 데이터의 학습 실험\" if r.get(\"all_selected\")\
+          \ else \"같은 방법으로 고른 학습 실험\"\n        lines += [\"\", f\"**우리 실험의 비슷한 결과**\
+          \ ({how})\", \"\"]\n        for e in rows:\n            rt = e.get(\"rates\"\
+          ) or {}\n            part = \", \".join(f\"{names[k]} {v['rate']:.0%}\"\
+          \ for k, v in rt.items() if k in names)\n            lines.append(f\"- {e['dataset']}\
+          \ · {e['budget']}개 ({e['experiment']}): {part}\")\n        for m in ev.get(\"\
+          reproduce\") or []:\n            same = \" → 우리 실험을 그대로 재현했습니다\" if m[\"\
+          same_trials\"] == m[\"n\"] else \"\"\n            lines.append(f\"- 같은 학습\
+          \ 계획·같은 시드의 우리 실험({m.get('experiment')}, 시드 {m['seed']}) {m['ours']}과 비교:\
+          \ \"\n                         f\"시험 {m['n']}번 중 {m['same_trials']}번 결과가\
+          \ 같음{same}\")\n        if ev.get(\"same_plan\") and not ev.get(\"reproduce\"\
+          ):\n            lines.append(\"- 같은 학습 계획으로 우리가 한 실험이라 성공률을 직접 비교할 수 있습니다\"\
+          )\n    if r.get(\"note\"):\n        lines += [\"\", r[\"note\"]]\n    return\
           \ {\"md\": \"\\n\".join(lines)}\n"
         code_language: python3
         outputs:
@@ -2281,21 +2288,31 @@ workflow:
           ) or {}\n    lines = [\"## 학습 키트\", \"\", \"아래 파일을 받아 Colab, Kaggle 또는 리눅스\
           \ GPU 서버에서 노트북을 위에서부터 실행하면 됩니다.\", \"\"]\n    if data.get(\"exists\"):\n\
           \        lines.append(f\"- [{'데이터' if everything else '고른 데이터'} {data['file']}]({base}/{data['file']})\
-          \ ({data.get('size_mb')}MB, 묶음별 필터 키 포함)\")\n    for name in (\"train_curated.ipynb\"\
-          , \"train_compare.ipynb\"):\n        f = files.get(name)\n        if f:\n\
-          \            mins = k.get('minutes_per_run')\n            t = f\"T4 GPU\
-          \ 예상 약 {mins * f['runs']}분\" if mins else '예상 시간 없음'\n            lines.append(f\"\
-          - [{f['title']} 노트북]({base}/{name}): 학습 {f['runs']}개, {t} → 결과를 올리면 {f['after']}\"\
-          )\n    lines.append(f\"- [학습 설정 train_settings.json]({base}/train_settings.json)\
+          \ ({data.get('size_mb')}MB, 묶음별 필터 키 포함)\")\n    confirm = k.get(\"confirm\"\
+          ) or {}\n    for name in (\"train_curated.ipynb\", \"train_compare.ipynb\"\
+          , \"train_quick.ipynb\", \"train_confirm.ipynb\"):\n        f = files.get(name)\n\
+          \        if f:\n            mins = f.get('minutes') or (k.get('minutes_per_run')\
+          \ or 0) * f['runs']\n            t = f\"T4 GPU 예상 약 {mins}분\" if mins else\
+          \ '예상 시간 없음'\n            more = \"\"\n            if f.get(\"compare_minutes\"\
+          ):\n                more = f\" (노트북의 COMPARE를 True로 바꾸면 선별·무작위·전체를 학습, 예상\
+          \ 약 {f['compare_minutes']}분)\"\n            if name == \"train_confirm.ipynb\"\
+          \ and confirm:\n                labels = \", \".join(f\"{'전체' if x == 'train'\
+          \ else '선별'} {n}개\" for x, n in confirm.get(\"sets\", {}).items())\n   \
+          \             more = f\" ({labels}를 {confirm.get('epoch')} epoch까지, 시험 {confirm.get('eval_n')}번)\"\
+          \n            lines.append(f\"- [{f['title']} 노트북]({base}/{name}): 학습 {f['runs']}개,\
+          \ {t}{more} → 결과를 올리면 {f['after']}\")\n    lines.append(f\"- [학습 설정 train_settings.json]({base}/train_settings.json)\
           \ · [사용법 README.txt]({base}/README.txt)\")\n    lines.append(\"\")\n   \
-          \ lines.append(f\"끝나면 결과 폴더의 `results_main_{k.get('fingerprint')}.json`을\
-          \ 웹 화면에 올리면 판정합니다.\")\n    ev = s.get(\"evidence\") or {}\n    rows = ev.get(\"\
-          rows\") or []\n    if rows:\n        lines += [\"\", \"## 근거 (이 방법으로 고른\
-          \ 학습 실험)\", \"\",\n                  \"| 데이터 · 개수 | 선별 성공률 | 무작위 성공률 | 전체\
-          \ 성공률 | 선별 - 무작위 | 전체 대비 하락 5%p 이내 |\", \"|---|---|---|---|---|---|\"]\n\
-          \        for r in rows:\n            rt = r.get(\"rates\") or {}\n     \
-          \       pct = lambda x: f\"{x['rate']:.0%}\" if x else \"-\"\n         \
-          \   g, dr = r.get(\"gain_vs_random\") or {}, r.get(\"drop_vs_full\") or\
+          \ fp = k.get('fingerprint')\n    lines.append(f\"끝나면 결과 폴더의 결과 파일을 웹 화면에\
+          \ 올립니다. 정식 학습은 `results_main_{fp}.json`(판정), \"\n                 f\"빠른\
+          \ 시험은 `results_quick_{fp}.json`, 확인 학습은 `results_confirm_{fp}.json`입니다.\"\
+          )\n    if k.get(\"no_evidence_note\"):\n        lines += [\"\", \"## 근거\
+          \ 없음\", \"\", k[\"no_evidence_note\"]]\n    ev = s.get(\"evidence\") or\
+          \ {}\n    rows = ev.get(\"rows\") or []\n    if rows:\n        lines +=\
+          \ [\"\", \"## 근거 (이 방법으로 고른 학습 실험)\", \"\",\n                  \"| 데이터 ·\
+          \ 개수 | 선별 성공률 | 무작위 성공률 | 전체 성공률 | 선별 - 무작위 | 전체 대비 하락 5%p 이내 |\", \"|---|---|---|---|---|---|\"\
+          ]\n        for r in rows:\n            rt = r.get(\"rates\") or {}\n   \
+          \         pct = lambda x: f\"{x['rate']:.0%}\" if x else \"-\"\n       \
+          \     g, dr = r.get(\"gain_vs_random\") or {}, r.get(\"drop_vs_full\") or\
           \ {}\n            gain = f\"{g['diff'] * 100:+.1f}%p {g['verdict']}\" if\
           \ g else \"-\"\n            drop = (\"확인됨\" if dr.get(\"confirmed\") else\
           \ \"확인 안 됨\") if dr else \"-\"\n            lines.append(f\"| {r['dataset']}\
@@ -2303,41 +2320,43 @@ workflow:
           \ | {pct(rt.get('train'))} | {gain} | {drop} |\")\n        if ev.get(\"\
           status\") == \"not_tested\":\n            lines.append(\"\")\n         \
           \   lines.append(f\"고른 개수({n_sel}개)는 직접 실험한 개수가 아니라 가까운 개수의 결과입니다.\")\n\
-          \    elif ev.get(\"status\") == \"no_evidence\":\n        lines += [\"\"\
-          , \"이 데이터는 학습 실험 결과가 없어, 이렇게 고르면 학습이 나아지는지는 확인되지 않았습니다. 비교 학습 노트북으로 직접 확인할\
-          \ 수 있습니다.\"]\n    if everything:\n        lines += [\"\", \"후보를 모두 써서 선별하지\
-          \ 않았습니다. 비교할 선별이 없어 노트북은 하나입니다.\"]\n    if custom:\n        names = {\"\
-          length\": \"길이\", \"idle_ratio\": \"정지 비율\", \"path_length\": \"이동 거리\"\
-          , \"gripper_switches\": \"그리퍼 개폐\"}\n        wtext = \", \".join(f\"{names.get(x,\
-          \ x)} {v}\" for x, v in (s.get(\"weights\") or {}).items())\n        lines\
-          \ += [\"\", \"## 근거 없음 (선별 가중치를 바꿈)\", \"\",\n                  f\"가중치 {wtext}.\
-          \ 기본 가중치로 고른 목록과 {s.get('changed_from_default')}개가 다릅니다. 이렇게 고른 학습 실험은 없어\
-          \ \"\n                  \"추천 개수와 우리 실험 결과는 이번 선별에 해당하지 않습니다. 비교 학습 노트북으로\
-          \ 직접 확인할 수 있습니다.\"]\n    rl = \"\" if custom else rule_line(p.get(\"rule_check\"\
-          ))  # 규칙 점검은 기본 가중치 점수에 대한 것\n    if rl:\n        lines += [\"\", rl]\n\
-          \    plan = ((p.get(\"diagnosis\") or {}).get(\"collection_plan\")) or []\n\
-          \    if plan:\n        lines += [\"\", \"## 수집 계획 (선택)\", \"\", \"시범이 부족한\
-          \ 위치입니다. 더 모은다면 아래 개수만큼 (효과는 실험하지 않음)\", \"\"]\n        lines += [f\"- {c['cell']}:\
-          \ x {c['x'][0]}~{c['x'][1]}, y {c['y'][0]}~{c['y'][1]} · 지금 {c['have']}개\
-          \ → {c['collect']}개 더\" for c in plan]\n    brief = (f\"사람이 개수를 확정해 {n_sel}개를\
-          \ 골랐고 검수를 통과했다. 학습 키트(데이터, 노트북 2종, 설정)를 만들었다. \"\n             f\"근거 {'있음'\
-          \ if rows else '없음'}. 수치는 답변 아래 표에 코드가 붙인다. 다음 단계는 사용자가 자기 환경에서 노트북을 실행하고\
-          \ 결과 파일을 올리는 것\")\n    basis = s.get(\"budget_basis\")\n    head = f\"{n_sel}개로\
-          \ 골랐습니다\" + (f\" · 개수 근거: {basis}\" if basis else \"\")\n    if custom:\n\
-          \        head = f\"{n_sel}개로 골랐습니다 · 가중치 변경 (근거 없음)\"\n        brief = (f\"\
-          사람이 개수와 바꾼 가중치를 확정해 {n_sel}개를 골랐고 검수를 통과했다. 근거 없음. 학습 키트를 만들었다\")\n    if\
-          \ everything:\n        head = f\"전체 {n_sel}개를 그대로 씁니다 (선별 안 함)\"\n     \
-          \   brief = (\"사람이 전체 사용을 확정했고 선별하지 않았다. 검수를 통과했다. 학습 키트(데이터, 노트북 1종, 설정)를\
-          \ 만들었다. \"\n                 \"다음 단계는 사용자가 자기 환경에서 노트북을 실행하고 결과 파일을 올리는\
-          \ 것\")\n    return {\"md\": \"\\n\".join(lines), \"brief\": brief, \"head\"\
-          : head}\n\n\ndef rule_line(rc):\n    if not rc:\n        return \"\"\n \
-          \   if rc.get(\"status\") != \"checked\":\n        return f\"**규칙 점검: 점검\
-          \ 불가**: {rc.get('note')}\"\n    h = rc.get(\"skilled_share\") or {}\n  \
-          \  top, bot = h.get(\"top\"), h.get(\"bottom\")\n    ci = rc.get(\"ci95\"\
-          ) or [0, 0]\n    extra = f\" 점수 상위 절반의 숙련자(better) 비율 {top:.0%}, 하위 절반 {bot:.0%}.\"\
-          \ if top is not None else \"\"\n    return (f\"**규칙 점검: {rc['verdict']}**\
-          \ (숙련도 라벨 {rc.get('n_labeled')}개, 품질 점수와 숙련도 순위 상관 \"\n            f\"{rc.get('score_spearman')},\
-          \ 95% 구간 {ci[0]}~{ci[1]}).{extra} {rc.get('note')}\")\n"
+          \    elif ev.get(\"status\") == \"no_evidence\" and not k.get(\"no_evidence_note\"\
+          ):\n        lines += [\"\", \"이 데이터는 학습 실험 결과가 없어, 이렇게 고르면 학습이 나아지는지는 확인되지\
+          \ 않았습니다. 비교 학습 노트북으로 직접 확인할 수 있습니다.\"]\n    if everything:\n        lines\
+          \ += [\"\", \"후보를 모두 써서 선별하지 않았습니다. 비교할 선별이 없어 무작위와 비교하는 학습은 없습니다.\"]\n\
+          \    if custom:\n        names = {\"length\": \"길이\", \"idle_ratio\": \"\
+          정지 비율\", \"path_length\": \"이동 거리\", \"gripper_switches\": \"그리퍼 개폐\"}\n\
+          \        wtext = \", \".join(f\"{names.get(x, x)} {v}\" for x, v in (s.get(\"\
+          weights\") or {}).items())\n        lines += [\"\", \"## 근거 없음 (선별 가중치를\
+          \ 바꿈)\", \"\",\n                  f\"가중치 {wtext}. 기본 가중치로 고른 목록과 {s.get('changed_from_default')}개가\
+          \ 다릅니다. 이렇게 고른 학습 실험은 없어 \"\n                  \"추천 개수와 우리 실험 결과는 이번 선별에\
+          \ 해당하지 않습니다. 비교 학습 노트북으로 직접 확인할 수 있습니다.\"]\n    rl = \"\" if custom else\
+          \ rule_line(p.get(\"rule_check\"))  # 규칙 점검은 기본 가중치 점수에 대한 것\n    if rl:\n\
+          \        lines += [\"\", rl]\n    plan = ((p.get(\"diagnosis\") or {}).get(\"\
+          collection_plan\")) or []\n    if plan:\n        lines += [\"\", \"## 수집\
+          \ 계획 (선택)\", \"\", \"시범이 부족한 위치입니다. 더 모은다면 아래 개수만큼 (효과는 실험하지 않음)\", \"\"\
+          ]\n        lines += [f\"- {c['cell']}: x {c['x'][0]}~{c['x'][1]}, y {c['y'][0]}~{c['y'][1]}\
+          \ · 지금 {c['have']}개 → {c['collect']}개 더\" for c in plan]\n    n_books =\
+          \ len([x for x in files if x.endswith(\".ipynb\")])\n    brief = (f\"사람이\
+          \ 개수를 확정해 {n_sel}개를 골랐고 검수를 통과했다. 학습 키트(데이터, 노트북 {n_books}종, 설정)를 만들었다.\
+          \ \"\n             f\"근거 {'있음' if rows else '없음'}. 수치는 답변 아래 표에 코드가 붙인다.\
+          \ 다음 단계는 사용자가 자기 환경에서 노트북을 실행하고 결과 파일을 올리는 것\")\n    basis = s.get(\"budget_basis\"\
+          )\n    head = f\"{n_sel}개로 골랐습니다\" + (f\" · 개수 근거: {basis}\" if basis else\
+          \ \"\")\n    if custom:\n        head = f\"{n_sel}개로 골랐습니다 · 가중치 변경 (근거\
+          \ 없음)\"\n        brief = (f\"사람이 개수와 바꾼 가중치를 확정해 {n_sel}개를 골랐고 검수를 통과했다.\
+          \ 근거 없음. 학습 키트를 만들었다\")\n    if everything:\n        head = f\"전체 {n_sel}개를\
+          \ 그대로 씁니다 (선별 안 함)\"\n        brief = (f\"사람이 전체 사용을 확정했고 선별하지 않았다. 검수를\
+          \ 통과했다. 학습 키트(데이터, 노트북 {n_books}종, 설정)를 만들었다. \"\n                 \"다음\
+          \ 단계는 사용자가 자기 환경에서 노트북을 실행하고 결과 파일을 올리는 것\")\n    return {\"md\": \"\\n\"\
+          .join(lines), \"brief\": brief, \"head\": head}\n\n\ndef rule_line(rc):\n\
+          \    if not rc:\n        return \"\"\n    if rc.get(\"status\") != \"checked\"\
+          :\n        return f\"**규칙 점검: 점검 불가**: {rc.get('note')}\"\n    h = rc.get(\"\
+          skilled_share\") or {}\n    top, bot = h.get(\"top\"), h.get(\"bottom\"\
+          )\n    ci = rc.get(\"ci95\") or [0, 0]\n    extra = f\" 점수 상위 절반의 숙련자(better)\
+          \ 비율 {top:.0%}, 하위 절반 {bot:.0%}.\" if top is not None else \"\"\n    return\
+          \ (f\"**규칙 점검: {rc['verdict']}** (숙련도 라벨 {rc.get('n_labeled')}개, 품질 점수와\
+          \ 숙련도 순위 상관 \"\n            f\"{rc.get('score_spearman')}, 95% 구간 {ci[0]}~{ci[1]}).{extra}\
+          \ {rc.get('note')}\")\n"
         code_language: python3
         outputs:
           md:

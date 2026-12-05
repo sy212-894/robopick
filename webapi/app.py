@@ -182,7 +182,8 @@ async def doc(request: Request):
     return JSONResponse(d) if d else JSONResponse({"detail": "문서를 찾을 수 없습니다"}, status_code=404)
 
 
-KIT_FILES = ("train_curated.ipynb", "train_compare.ipynb", "train_settings.json", "README.txt", "kit.json")
+KIT_FILES = ("train_curated.ipynb", "train_compare.ipynb", "train_quick.ipynb", "train_confirm.ipynb",
+             "train_settings.json", "README.txt", "kit.json")
 SID_RE = re.compile(r"^[0-9A-Za-z_-]{1,80}$")
 RUN_ID_RE = re.compile(r"^R-[0-9A-Za-z_-]{1,60}$")
 MAX_RESULT_BYTES = 20 * 1024 * 1024

@@ -88,7 +88,7 @@ def test_method_table():
     assert [m["minutes"] for m in can] == [25, 13, 10] and [m["minutes"] for m in square] == [38, 20, 16]
     assert P.methods("my_data") == can
     md = P.methods_md("can_mh", 135)
-    assert "135개 기준" in md and "약 75분" in md and "예상" in md and "추가 예정" in md
+    assert "135개 기준" in md and "약 75분" in md and "예상" in md and "train_quick.ipynb" in md
     table = P.options_md(P.options("can_mh", 270))
     assert "측정 안 됨" not in table + md and "실측" not in table + md and "약 38분" in table
 
@@ -148,7 +148,8 @@ async def test_selecting_all_candidates(isolated):
         assert sel["checks"]["verdict"] == "pass"
         assert (await call(s, "review_selection", {"session_id": "all"}))["verdict"] == "pass"
         kit = await call(s, "build_kit", {"session_id": "all"})
-    assert kit["status"] == "ok" and [f for f in kit["kit_files"] if f.endswith(".ipynb")] == ["train_curated.ipynb"]
+    assert kit["status"] == "ok" and [f for f in kit["kit_files"] if f.endswith(".ipynb")] == [
+        "train_curated.ipynb", "train_quick.ipynb", "train_confirm.ipynb"]
     assert kit["kit_files"]["train_curated.ipynb"]["title"] == "전체 데이터로 학습"
     plan = json.loads((isolated / "runs" / sel["run_id"] / "plan" / "plan.json").read_text(encoding="utf-8"))
     doc = {"fingerprint": plan["fingerprint"], "run_id": plan["run_id"], "mode": "main", "eval_seed": 12345, "policy_seed": "EVAL_SEED+i",
