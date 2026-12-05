@@ -1,0 +1,18 @@
+{
+ "run": "holdout-before",
+ "started_at": "2026-12-05T13:21:23",
+ "flow": {
+  "published_sha256": "f0a96e8b2164951f05e9367b3dde2a7d3b66e13dc651d84f651244bbfef5fd88",
+  "differences_from_repo": [],
+  "flow_file_commit": "bb69986",
+  "models": {
+   "최종 보고 (Gemma)": "google/gemma-4-26b-a4b-it",
+   "에이전트 (Gemma)": "google/gemma-4-26b-a4b-it",
+   "질문 영어 변환": "google/gemma-4-26b-a4b-it",
+   "예비 에이전트 (Qwen)": "qwen/qwen3.6-35b-a3b"
+  }
+ },
+ "questions_file": "holdout.jsonl",
+ "questions_commit": "afba00e",
+ "cost_note": "LLM 사용량만. 임베딩과 리랭커 비용은 미집계"
+}
