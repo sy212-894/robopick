@@ -76,7 +76,7 @@ def test_chat_adds_evidence_after_retrieval(tmp_path, monkeypatch):
     kb = tmp_path / "kb"
     kb.mkdir()
     (kb / "01_x.md").write_text("---\ntitle: X Datasets\nsource_url: https://example.org/x\n---\nbody\n", encoding="utf-8")
-    node = {"event": "node_finished", "data": {"node_type": "knowledge-retrieval", "outputs": {"result": [
+    node = {"event": "node_finished", "data": {"node_id": "ctx", "node_type": "code", "outputs": {"chunks": [
         {"title": "01_x.md", "content": "Dataset types: MH\n[X Datasets | 문헌 근거 | https://example.org/x]\nSix operators.",
          "metadata": {"document_name": "01_x.md", "score": 0.9}}]}}}
 
