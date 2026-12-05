@@ -1,0 +1,130 @@
+{
+ "at": "2026-12-05T21:28:41",
+ "rule": "선별 후보 중 라벨 있는 시범에서 품질 점수와 숙련도의 순위 상관, 부트스트랩 95% 신뢰구간 위쪽 끝 < 0이면 통과, 아래쪽 끝 > 0이면 반대, 그 밖은 불분명 (2026-10-17, Lift 결과 전에 정함)",
+ "pair_levels": {
+  "better": 4,
+  "okay_better": 3,
+  "okay": 2,
+  "worse_better": 2,
+  "worse_okay": 1,
+  "worse": 0
+ },
+ "seen_before": "Can, Square, Lift의 점검 결과. Transport는 라벨 묶음 이름·개수와 첫 번째 팔의 A5 선택률",
+ "single_arm": {
+  "Can": {
+   "verdict": "통과",
+   "n_labeled": 270,
+   "score_spearman": -0.647,
+   "ci95": [
+    -0.712,
+    -0.569
+   ]
+  },
+  "Square": {
+   "verdict": "통과",
+   "n_labeled": 270,
+   "score_spearman": -0.71,
+   "ci95": [
+    -0.772,
+    -0.642
+   ]
+  },
+  "Lift": {
+   "verdict": "통과",
+   "n_labeled": 270,
+   "score_spearman": -0.709,
+   "ci95": [
+    -0.757,
+    -0.648
+   ]
+  }
+ },
+ "transport": {
+  "two_arms": {
+   "verdict": "통과",
+   "n_labeled": 270,
+   "score_spearman": -0.702,
+   "ci95": [
+    -0.769,
+    -0.624
+   ],
+   "signals": {
+    "length": {
+     "spearman": -0.62,
+     "ci95": [
+      -0.707,
+      -0.53
+     ],
+     "verdict": "통과"
+    },
+    "idle_ratio": {
+     "spearman": -0.421,
+     "ci95": [
+      -0.513,
+      -0.316
+     ],
+     "verdict": "통과"
+    },
+    "path_length": {
+     "spearman": -0.523,
+     "ci95": [
+      -0.603,
+      -0.432
+     ],
+     "verdict": "통과"
+    },
+    "gripper_switches": {
+     "spearman": -0.33,
+     "ci95": [
+      -0.427,
+      -0.228
+     ],
+     "verdict": "통과"
+    }
+   }
+  },
+  "first_arm_only": {
+   "verdict": "통과",
+   "n_labeled": 270,
+   "score_spearman": -0.722,
+   "ci95": [
+    -0.781,
+    -0.653
+   ],
+   "signals": {
+    "length": {
+     "spearman": -0.62,
+     "ci95": [
+      -0.707,
+      -0.53
+     ],
+     "verdict": "통과"
+    },
+    "idle_ratio": {
+     "spearman": -0.307,
+     "ci95": [
+      -0.412,
+      -0.196
+     ],
+     "verdict": "통과"
+    },
+    "path_length": {
+     "spearman": -0.626,
+     "ci95": [
+      -0.69,
+      -0.551
+     ],
+     "verdict": "통과"
+    },
+    "gripper_switches": {
+     "spearman": -0.335,
+     "ci95": [
+      -0.437,
+      -0.231
+     ],
+     "verdict": "통과"
+    }
+   }
+  }
+ }
+}
