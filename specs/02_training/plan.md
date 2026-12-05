@@ -30,3 +30,11 @@
 - 파일럿 모델 10개를 최대 500 step으로 다시 시험한다 (kaggle/08_square_horizon_check.ipynb, GPU 예상 약 1.5시간)
 - 규칙과 B1의 시험 길이(500 step)는 결과를 보기 전에 judgement_rules.md에 적었다
 - 2026-12-05: Kaggle 백그라운드 실행이 계속 대기해 취소했다. 진단 결과는 아직 없다
+
+## 2026-12-05 B1, B2 실행 계획
+1. 규칙 보충을 커밋 (결과 전)
+2. `kaggle/build_stage2_notebooks.py`: B1 노트북 3개(`10_b1_square_s1~s3`), B2 파일럿(`11_b2_lift_pilot`)
+3. `analysis/judge_stage2.py`: B2 파일럿의 epoch 선택, B1·B2 판정
+4. Kaggle 실행. 추정 GPU: B1 노트북 하나에 약 2시간(모두 약 6시간), B2 파일럿 1시간 이내
+5. B2 파일럿 결과로 epoch를 정해 본 실험 노트북(`11_b2_lift_main_s1~s3`)을 만들고 실행 (추정 2~4시간)
+6. 판정, 순서표와 문서 갱신. 근거표 반영은 6단계
