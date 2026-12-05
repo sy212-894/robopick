@@ -75,6 +75,42 @@ PARTIAL = """    rows = {}
     return train_sec, rows"""
 
 
+# 2026-12-05 파일럿 첫 실행(Version #2)이 설치 단계에서 실패해 바꾼 곳. 지난 노트북의 설치 셀에서 이 세 곳만 바꾼다
+INSTALL_FIXES = [
+    # /kaggle/temp가 없는 이미지가 있어 먼저 만든다
+    ("%cd {WORK}\n", "import os\nos.makedirs(WORK, exist_ok=True)\n%cd {WORK}\n"),
+    # egl_probe 빌드 실패가 같은 줄의 다른 패키지 설치까지 막아서 따로 설치한다 (저차원 시험에는 쓰지 않는다)
+    ("matplotlib egl_probe huggingface_hub transformers diffusers\n",
+     "matplotlib huggingface_hub transformers diffusers\n"
+     "!CMAKE_POLICY_VERSION_MINIMUM=3.5 pip install -q egl_probe || echo '[주의] egl_probe 설치 실패 (저차원 시험에는 필요 없음)'\n"),
+    # 새 mujoco의 플러그인 파일이 남아 3.3.0이 로딩되지 않아서, 폴더를 지우고 새로 설치한다
+    ('!pip install -q --no-deps --force-reinstall "mujoco==3.3.0"\n',
+     "import site, shutil\n"
+     "!pip uninstall -y -q mujoco\n"
+     "for d in site.getsitepackages():\n"
+     "    shutil.rmtree(os.path.join(d, 'mujoco'), ignore_errors=True)\n"
+     '!pip install -q --no-deps --no-cache-dir "mujoco==3.3.0"\n'),
+]
+
+PREFLIGHT = """
+# 6b. 사전 점검: 아주 짧은 학습과 시험 1회. 설치나 환경 문제를 긴 학습 전에 드러낸다 (결과에는 쓰지 않는다)
+import glob, shutil, time
+t0 = time.time()
+pre = dict(PLAN['config'], num_epochs=1, steps_per_epoch=2, seed=1)
+pre_dir = f'{WORK}/preflight'
+shutil.rmtree(pre_dir, ignore_errors=True)
+train(make_config(pre, 'train', pre_dir, 1), device=DEV)
+evaluate(sorted(glob.glob(f'{pre_dir}/**/models/model_epoch_1.pth', recursive=True))[-1], 1, 5)
+print('[결과] 사전 점검 통과', round(time.time() - t0), '초', flush=True)
+"""
+
+
+def install_cell(text: str) -> str:
+    for old, new in INSTALL_FIXES:
+        text = _swap(text, old, new)
+    return text
+
+
 def build(plan: dict, mode: str, epoch: int | None = None, seeds: list[int] | None = None) -> dict:
     s = settings(mode, epoch, seeds)
     body = make_plan(plan, mode, s)
@@ -105,8 +141,9 @@ print('[결과] 설정', PLAN['config'], '| 시험', EVAL_N, '| 위치 난수', 
 import subprocess
 print('[결과] robomimic 커밋', subprocess.run(['git', '-C', f'{{WORK}}/src/robomimic', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip())
 """
-    cells = [intro, _code("s1", base["s1"]), _code("s2", base["s2"]), _code("s3", setup), _code("s4", base["s4"]),
-             _code("s5", base["s5"]), _code("s6", functions), _code("s7", base["s7"])]
+    cells = [intro, _code("s1", base["s1"]), _code("s2", install_cell(base["s2"])), _code("s3", setup), _code("s4", base["s4"]),
+             _code("s5", base["s5"]), _code("s6", functions), _code("s6b", PREFLIGHT),
+             _code("s7", base["s7"])]
     meta = json.loads(BASE.read_text(encoding="utf-8"))["metadata"]
     return {"cells": cells, "metadata": meta, "nbformat": 4, "nbformat_minor": 5}
 

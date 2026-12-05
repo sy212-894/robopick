@@ -61,6 +61,18 @@ def test_fingerprint_same_across_seed_split_and_differs_by_mode():
     assert a["fp"] == b["fp"] != plan_in(B.build(PLAN, "pilot"))["fp"]
 
 
+def test_install_cell_fixes_and_preflight_before_training():
+    nb = B.build(PLAN, "pilot")
+    c = cells(nb)
+    assert "os.makedirs(WORK, exist_ok=True)" in c["s2"] and "matplotlib egl_probe" not in c["s2"]
+    assert c["s2"].index("pip uninstall -y -q mujoco") < c["s2"].index('"mujoco==3.3.0"') < c["s2"].index("import robosuite")
+    ids = [x["id"] for x in nb["cells"]]
+    assert ids.index("s6") < ids.index("s6b") < ids.index("s7")
+    compile(c["s6b"], "s6b", "exec")
+    compile("\n".join("pass" if x.lstrip().startswith(("!", "%")) and not x.startswith(" ") else x
+                      for x in c["s2"].splitlines()), "s2", "exec")
+
+
 def result(rates):
     return {"mode": "pilot", "eval_n": {str(e): 30 for e in rates},
             "runs": {"train|seed101": {"set": "train", "by_epoch": {str(e): {"success": k, "rollouts": 30} for e, k in rates.items()}}}}
