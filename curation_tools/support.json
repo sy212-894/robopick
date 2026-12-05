@@ -1,0 +1,33 @@
+{
+  "format": "robomimic 형식의 .hdf5 (low_dim: 좌표 값 관측, 2GB 이하, 영문·숫자·_.- 파일 이름)",
+  "rules": {
+    "robot": "Panda",
+    "action_dim": 7,
+    "required_obs": ["object", "robot0_eef_pos", "robot0_eef_quat", "robot0_gripper_qpos"],
+    "min_demos": 10,
+    "known_envs": {"PickPlaceCan": "Can", "NutAssemblySquare": "Square", "Lift": "Lift"},
+    "unsupported_envs": {"TwoArmTransport": "Transport", "ToolHang": "Tool Hang"}
+  },
+  "groups": [
+    {"key": "yes", "title": "됩니다", "rows": [
+      {"item": "Can MH, Square MH", "detail": "진단, 선별, 학습 키트. 학습 실험 근거가 있습니다"},
+      {"item": "Panda 로봇의 robomimic 파일", "detail": "행동 7차원, low_dim .hdf5, 2GB 이하"},
+      {"item": "train 필터 키가 없는 파일", "detail": "시범 전체를 선별 후보로 씁니다"}
+    ]},
+    {"key": "partial", "title": "일부만 됩니다", "rows": [
+      {"item": "Lift MH", "detail": "진단, 선별, 학습 키트까지. 학습 실험이 없어 '근거 없음'입니다"},
+      {"item": "그 밖의 Panda 데이터 (PH, MG, 내 파일)", "detail": "진단과 선별은 되지만 추천 개수의 근거가 없습니다"}
+    ]},
+    {"key": "no", "title": "안 됩니다", "rows": [
+      {"item": "Panda가 아닌 로봇", "detail": "선별 전에 막습니다"},
+      {"item": "두 팔 데이터, Transport, Tool Hang", "detail": "행동 구성이나 작업이 지원 범위 밖입니다"},
+      {"item": "이미지만 있고 좌표 값이 없는 파일", "detail": "low_dim 형식으로 다시 뽑아야 합니다"},
+      {"item": "LeRobot, LIBERO, rosbag, csv, zip", "detail": "robomimic .hdf5만 읽습니다"}
+    ]},
+    {"key": "unknown", "title": "확인하지 않았습니다", "rows": [
+      {"item": "실제 로봇에서 모은 데이터", "detail": "학습 키트의 노트북은 시뮬레이터가 있어야 성공률을 잴 수 있습니다"},
+      {"item": "목록에 없는 작업", "detail": "막지 않지만 '근거 없음'이며 키트의 시험이 안 될 수 있습니다"},
+      {"item": "내 데이터에서 선별한 뒤의 학습 성능", "detail": "선별이 성능을 올린다고 말할 수 없습니다"}
+    ]}
+  ]
+}

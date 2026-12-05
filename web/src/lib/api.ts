@@ -120,6 +120,10 @@ export async function postJSON<T>(path: string, body: unknown): Promise<T> {
 }
 
 export const getHealth = () => getJSON<Health>('/api/health')
+// 지원 범위 (접수 점검과 같은 파일)와 올린 파일의 점검 결과
+export type Support = { format: string; groups: { key: 'yes' | 'partial' | 'no' | 'unknown'; title: string; rows: { item: string; detail: string }[] }[] }
+export type Intake = { supported: boolean; problems: { code: string; reason: string; alternative: string }[]; warnings: string[] }
+export const getSupport = () => getJSON<Support>('/api/support')
 export const getOverview = () => getJSON<Overview>('/api/overview')
 export const getResults = () => getJSON<Results>('/api/results')
 export const getRuns = () => getJSON<{ runs: RunRow[] }>('/api/runs')

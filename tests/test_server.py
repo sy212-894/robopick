@@ -41,7 +41,7 @@ def events(tmp_path):
 async def test_tools_listed():
     async with create_connected_server_and_client_session(srv.mcp._mcp_server) as s:
         names = {t.name for t in (await s.list_tools()).tools}
-    assert names == {"suggest_datasets", "analyze_data", "recommend_budget", "pending_analysis", "select_demos", "review_selection", "build_kit", "judge_results",
+    assert names == {"check_input", "suggest_datasets", "analyze_data", "recommend_budget", "pending_analysis", "select_demos", "review_selection", "build_kit", "judge_results",
                      "train_evaluate", "verify_report", "log_event"}
 
 
@@ -61,9 +61,10 @@ async def test_analyze_then_select(isolated):
     text = json.dumps(a) + json.dumps(sel)
     assert "demo_" not in text and "better" not in text and "worse" not in text
     ev = events(isolated)
-    assert [e["event"] for e in ev] == ["tool_start", "tool_end", "tool_start", "tool_end"]
+    # 분석은 접수 점검(intake)을 먼저 하고 기록한다
+    assert [e["event"] for e in ev] == ["tool_start", "intake", "tool_end", "tool_start", "tool_end"]
     assert all(e["session_id"] == "conv-1" for e in ev)
-    assert ev[3]["run_id"] == sel["run_id"]
+    assert ev[4]["run_id"] == sel["run_id"]
 
 
 @pytest.mark.parametrize("args", [

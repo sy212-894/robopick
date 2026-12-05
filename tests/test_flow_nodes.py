@@ -101,3 +101,20 @@ def test_approved_answer_is_checked_and_has_no_agent_text():
     assert all(e["source"] in ids and e["target"] in ids for e in GRAPH["edges"])
     text = run("compose", summary="요약", head="100개", report="보고", warn="", kit="키트")["text"]
     assert text == "요약\n\n---\n\n**100개**\n\n보고\n\n---\n\n키트"
+
+
+def test_unsupported_data_gets_the_tool_message_and_its_own_answer():
+    msg = "## 이 데이터는 선별할 수 없습니다\n\n- **이유**: 로봇이 Sawyer입니다"
+    out = run("diag", pend=[{"status": "unsupported", "message_md": msg}])
+    assert out["status"] == "unsupported" and out["diag_md"] == msg
+    edges = {(e["source"], e.get("sourceHandle")): e["target"] for e in json_edges()}
+    assert edges[("route", "unsupported")] == "ans_unsupported"
+    assert NODES["ans_unsupported"]["answer"] == "{{#diag.diag_md#}}"
+    assert any(c["case_id"] == "unsupported" for c in NODES["route"]["cases"])
+    # 막힌 분기는 확인·선별·키트로 이어지지 않는다
+    assert not [e for e in json_edges() if e["source"] == "ans_unsupported"]
+
+
+def json_edges():
+    path = Path(__file__).resolve().parent.parent / "dify" / "curation_chatflow.yml"
+    return yaml.safe_load(path.read_text(encoding="utf-8"))["workflow"]["graph"]["edges"]
