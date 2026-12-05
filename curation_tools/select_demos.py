@@ -142,6 +142,8 @@ def shift_reference(pool: list[dict], n: int, runs: int = 100) -> dict:
     for s in range(runs):
         ids = random_count(pool, n, np.random.default_rng(10_000 + s))
         vals += [r["shift_ratio"] for r in position_shift(pool, set(ids)) if r["shift_ratio"] is not None]
+    if not vals:  # 후보를 모두 고르면 남는 시범이 없어 쏠림을 따질 것이 없다
+        return {"random_runs": 0, "mean": None, "p95": None}
     return {"random_runs": runs, "mean": round(float(np.mean(vals)), 2), "p95": round(float(np.percentile(vals, 95)), 2)}
 
 

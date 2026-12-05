@@ -33,7 +33,17 @@ type Review = {
   train_set: { n_demos: number; total_frames: number }
 }
 // 진단 정리 노드의 출력: 개수 확인 카드에 보여 줄 진단·추천과 기본 개수
-type Diag = { status: string; run_id: string; dataset: string; default_budget: string; diag_md: string }
+type Diag = { status: string; run_id: string; dataset: string; default_budget: string; diag_md: string; plans?: string; methods_md?: string }
+// 선별안 하나. 값은 모두 도구 서버(curation_tools/plans.py)가 만든다
+type Plan = { budget: number; label: string; all: boolean; evidence: string; minutes: number }
+function parsePlans(s?: string): Plan[] {
+  try {
+    const v: unknown = JSON.parse(s || '[]')
+    return Array.isArray(v) ? (v as Plan[]) : []
+  } catch {
+    return []
+  }
+}
 type Form = { token: string; runId: string; content: string }
 // 검수 알림은 {check, detail} 객체로 온다 (예전 형식은 문자열)
 type Note = string | { check?: string; detail?: string }
@@ -488,10 +498,13 @@ function Confirm({ diag, form, busy, action, onDecide }: {
   useEffect(() => setValue(diag?.default_budget ?? ''), [diag?.default_budget])
   // 진단이 없으면(이벤트를 놓친 경우) Dify 양식 본문을 그대로 보여 준다. 입력칸 자리 표시는 지운다
   const body = diag?.diag_md || form.content.replace(/\{\{#\$output\.\w+#\}\}/g, '').replace(/^## .*\n/, '')
+  const plans = parsePlans(diag?.plans)
+  const all = plans.find((p) => p.all)
+  const isAll = !!all && Number(value) === all.budget
   const submit = () => {
     const n = Number(value)
-    if (!Number.isInteger(n) || n < 10) {
-      setErr('10 이상의 정수를 넣어 주세요')
+    if (!Number.isInteger(n) || n < 10 || (all && n > all.budget)) {
+      setErr(all ? `10부터 ${all.budget} 사이의 정수를 넣어 주세요` : '10 이상의 정수를 넣어 주세요')
       return
     }
     setErr(null)
@@ -512,6 +525,37 @@ function Confirm({ diag, form, busy, action, onDecide }: {
       <div className="mt-3">
         <Markdown text={body} />
       </div>
+      {plans.length > 0 && (
+        <fieldset className="m-0 mt-5 border-0 p-0" disabled={busy}>
+          <legend className="mb-2 p-0 text-[15px] font-semibold">몇 개를 고를지</legend>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {plans.map((p) => {
+              const on = Number(value) === p.budget
+              return (
+                <button
+                  key={p.budget}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => {
+                    setValue(String(p.budget))
+                    setErr(null)
+                  }}
+                  className={`flex cursor-pointer flex-col gap-1.5 rounded-md border p-3 text-left disabled:cursor-wait ${on ? 'border-accent bg-accent-soft' : 'border-field bg-white'}`}
+                >
+                  <span className="text-[15px] font-semibold text-ink">{p.label}</span>
+                  <span className="text-[13px] leading-normal text-[#475060]">{p.evidence}</span>
+                  <span className="mt-auto text-xs text-sub">정식 학습 1묶음 예상 약 {p.minutes}분</span>
+                </button>
+              )
+            })}
+          </div>
+        </fieldset>
+      )}
+      {diag?.methods_md && (
+        <div className="mt-4">
+          <Markdown text={diag.methods_md} />
+        </div>
+      )}
       <form
         className="mt-5 flex flex-wrap items-end gap-3"
         onSubmit={(e) => {
@@ -540,7 +584,7 @@ function Confirm({ diag, form, busy, action, onDecide }: {
           disabled={busy}
           className="h-11 cursor-pointer rounded-md bg-accent px-[22px] text-[15px] font-semibold text-white disabled:cursor-wait disabled:opacity-60"
         >
-          {busy && action === 'select' ? '처리 중' : '이 개수로 고르기'}
+          {busy && action === 'select' ? '처리 중' : isAll ? '선별 없이 전체로 진행' : '이 개수로 고르기'}
         </button>
         <button
           type="button"
@@ -553,7 +597,7 @@ function Confirm({ diag, form, busy, action, onDecide }: {
       </form>
       {err && <p role="alert" className="mt-2 mb-0 text-[13px] text-danger">{err}</p>}
       <p className="mt-4 mb-0 text-[13px] text-sub">
-        고르면 바로 선별·검수하고 학습 키트를 만듭니다. 학습은 하지 않으며 GPU를 쓰지 않습니다. 개수는 10부터 선별 후보 수까지입니다.
+        고르면 바로 선별·검수하고 학습 키트를 만듭니다. 학습은 하지 않으며 GPU를 쓰지 않습니다. 개수는 10부터 선별 후보 수까지이며, 후보 수를 그대로 넣으면 선별하지 않습니다.
       </p>
     </section>
   )
@@ -620,7 +664,7 @@ function ResultUpload({ sid }: { sid: string }) {
           <div className="flex flex-wrap items-center gap-2.5">
             <h3 className="m-0 text-[15px] font-semibold">{res.title}</h3>
             <span className="text-[13px] text-sub">
-              {res.dataset} · 선별 {res.budget}개 · {res.epoch} epoch{res.platform ? ` · ${res.platform}` : ''}
+              {res.dataset} · {res.all_selected ? `전체 ${res.budget}개 (선별 안 함)` : `선별 ${res.budget}개`} · {res.epoch} epoch{res.platform ? ` · ${res.platform}` : ''}
             </span>
           </div>
           <table className="mt-3 w-full max-w-[520px] border-collapse text-sm tabular-nums">

@@ -190,7 +190,7 @@ def diagnose(demos: list[dict], paths: dict[str, np.ndarray], grid: int = 3) -> 
     }
 
 
-def analyze(dataset: Path, grid: int = 3) -> dict:
+def analyze(dataset: Path, grid: int = 3, label: str | None = None) -> dict:
     with h5py.File(dataset, "r") as f:
         names = sorted(f["data"].keys(), key=lambda k: int(k.split("_")[1]))
         labels = _labels(f) if "mask" in f else {}
@@ -209,7 +209,7 @@ def analyze(dataset: Path, grid: int = 3) -> dict:
     obj = OBJECT_LABEL.get(env_name, "물체")
     cond_def = assign_conditions(demos, grid, obj)
     return {
-        "dataset": {"name": dataset_name(dataset), "path": str(dataset), "sha256": _sha256(dataset), "env_name": env_name, "object": obj,
+        "dataset": {"name": label or dataset_name(dataset), "path": str(dataset), "sha256": _sha256(dataset), "env_name": env_name, "object": obj,
                     "n_demos": len(demos), "total_frames": int(sum(d["length"] for d in demos)),
                     "n_candidates": sum(d.get("split") == "train" for d in demos), "split_note": split_note},
         "condition_definition": cond_def,
@@ -278,11 +278,12 @@ def plot_positions(result: dict, path: Path) -> None:
     plt.close(fig)
 
 
-def run(dataset: Path, out_root: Path = DEFAULT_OUT_ROOT, grid: int = 3, run_id: str | None = None) -> Path:
+def run(dataset: Path, out_root: Path = DEFAULT_OUT_ROOT, grid: int = 3, run_id: str | None = None,
+        label: str | None = None) -> Path:
     run_id = run_id or "R-" + dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     out = out_root / run_id
     out.mkdir(parents=True, exist_ok=True)
-    result = {"run_id": run_id, "created_at": dt.datetime.now().isoformat(timespec="seconds"), **analyze(dataset, grid)}
+    result = {"run_id": run_id, "created_at": dt.datetime.now().isoformat(timespec="seconds"), **analyze(dataset, grid, label)}
     from curation_tools.rule_check import check  # select_demos가 이 모듈을 불러 순환을 피한다
     result["rule_check"] = check(result["demos"])
     (out / "analysis.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")

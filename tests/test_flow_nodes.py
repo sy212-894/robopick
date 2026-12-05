@@ -118,3 +118,37 @@ def test_unsupported_data_gets_the_tool_message_and_its_own_answer():
 def json_edges():
     path = Path(__file__).resolve().parent.parent / "dify" / "curation_chatflow.yml"
     return yaml.safe_load(path.read_text(encoding="utf-8"))["workflow"]["graph"]["edges"]
+
+
+def test_confirm_card_shows_both_tables_and_log_keeps_the_default():
+    pend = [{"status": "pending", "run_id": "R-1", "dataset": "can_mh", "n_candidates": 270, "default_budget": 135, "requested": None,
+             "recommend": {"budget": 135, "reason": "근거"}, "lookup": {"status": "tested", "rows": []}, "diagnosis": {},
+             "plans": [{"budget": 60}], "plans_md": "표1", "methods_md": "표2", "default_note": "알림"}]
+    out = run("diag", pend=pend)
+    assert out["plans_md"] == "표1" and out["methods_md"] == "표2" and out["plans"] == '[{"budget": 60}]' and "알림" in out["diag_md"]
+    form = NODES["confirm"]["form_content"]
+    assert form.index("{{#diag.diag_md#}}") < form.index("{{#diag.plans_md#}}") < form.index("{{#diag.methods_md#}}") < form.index("{{#$output.budget#}}")
+    assert "{{#diag.default_budget#}}" in NODES["log_ok"]["tool_parameters"]["detail"]["value"]
+
+
+def test_all_data_is_not_called_a_selection():
+    review = [{"verdict": "pass", "run_id": "R-1", "dataset": "can_mh", "budget": 270, "issues": [], "warnings": [],
+               "sets": {"curated_270": {"n_demos": 270, "total_frames": 10}}, "train_set": {"n_demos": 270, "total_frames": 10}}]
+    sel = [{"all_selected": True, "budget_basis": "전체 (선별 안 함)", "budget": {"demos": 270}, "evidence": {"status": "all", "rows": []}}]
+    out = run("plan", review=review, sel=sel, sel_text="")
+    assert "선별 안 함" in out["brief"] and "무작위" not in out["brief"] + out["plan_md"]
+    kit = [{"status": "ok", "run_id": "R-1", "fingerprint": "f", "data_file": {},
+            "kit_files": {"train_curated.ipynb": {"title": "전체 데이터로 학습", "runs": 1, "after": "결과 확인"}}, "minutes_per_run": 25}]
+    k = run("kit_md", kit=kit, sel=sel, pend=[{}])
+    assert "예상 약 25분" in k["md"] and "선별하지 않" in k["md"] and "비교 학습 노트북" not in k["md"]
+    assert "선별 안 함" in k["head"] and "노트북 1종" in k["brief"]
+    said = run("rep_clean", text="데이터의 선별을 완료했습니다.", head=k["head"])["text"]
+    assert "선별은 하지 않았습니다" in said and "선별을 완료" not in said
+    assert run("rep_clean", text="60개를 골랐습니다.", head="60개로 골랐습니다")["text"] == "60개를 골랐습니다."
+    failed = run("kit_md", kit=[{"status": "no_target", "detail": "x"}], sel=sel, pend=[{}])
+    assert "(선별 안 함)" not in failed["head"]
+    assert run("rep_clean", text="키트를 만들지 못했습니다.", head=failed["head"])["text"] == "키트를 만들지 못했습니다."
+    res = [{"kind": "check", "title": "결과 확인", "dataset": "can_mh", "budget": 270, "epoch": 400, "all_selected": True,
+            "rates": {"train": {"rate": 0.5, "success": 1, "rollouts": 2, "ci95": [0.1, 0.9]}}}]
+    md = run("res_md", res=res)["md"]
+    assert "전체 270개 (선별 안 함)" in md and "선별 270개" not in md

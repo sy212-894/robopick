@@ -90,7 +90,10 @@ def allowed_numbers(ids: list[str], runs_root: Path = RUNS_ROOT, evidence_path: 
         d = runs_root / rid
         kit = d / "kit" / "kit.json"
         if kit.exists():
-            _walk(json.loads(kit.read_text(encoding="utf-8")).get("data_file") or {}, out)
+            manifest = json.loads(kit.read_text(encoding="utf-8"))  # 파일 크기와 예상 학습 시간은 키트 안내에 코드가 붙인다
+            _walk(manifest.get("data_file") or {}, out)
+            _walk(manifest.get("minutes_per_run"), out)
+            _walk([f.get("minutes") for f in manifest.get("kit_files", {}).values()], out)
         if (d / "analysis.json").exists():
             datasets.add(json.loads((d / "analysis.json").read_text(encoding="utf-8"))["dataset"].get("name"))
         for name in ("analysis.json", "selection.json", "plan/plan.json"):
