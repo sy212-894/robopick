@@ -77,6 +77,7 @@ def evidence_numbers(dataset: str, path: Path = E.EVIDENCE_PATH) -> set[float]:
         for key in ("gain_vs_random", "drop_vs_full"):
             _percent(row.get(key), out)
             _percent((row.get("extra") or {}).get(key), out)
+            _percent((row.get("previous") or {}).get(key), out)
     rec = E.recommend(dataset, doc)
     out.add(float(rec["budget"] or E.DEFAULT_BUDGET))
     _walk(rec["reason"], out)
