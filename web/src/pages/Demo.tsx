@@ -942,6 +942,12 @@ function DataUpload({ disabled, onUploaded }: { disabled: boolean; onUploaded: (
       const report = j.support as Intake
       setIntake(report)
       const head = `올림: ${j.file_name} (${j.size_mb}MB, 시범 ${j.n_demos}개).`
+      if (report.problems.some((p) => p.code === 'LIBERO')) {
+        // 선별은 막히지만 요청을 보내면 대화에 진단이 나온다
+        setMsg({ ok: true, text: `${head} LIBERO 파일이라 진단만 합니다. 요청을 보내면 진단을 보여 드립니다` })
+        onUploaded(j.file_name)
+        return
+      }
       if (!report.supported) {
         setMsg({ ok: false, text: `${head} 접수 점검에서 막혀 선별할 수 없습니다` })
         return
@@ -961,7 +967,7 @@ function DataUpload({ disabled, onUploaded }: { disabled: boolean; onUploaded: (
         <input type="file" accept=".hdf5" className="sr-only" disabled={disabled || busy} onChange={(e) => onFile(e.target.files?.[0])} />
       </label>
       {msg && <span role="status" className={`text-[13px] ${msg.ok ? 'text-ok-ink' : 'text-danger'}`}>{msg.text}</span>}
-      {intake && !intake.supported && (
+      {intake && !intake.supported && !intake.problems.some((p) => p.code === 'LIBERO') && (
         <ul aria-label="접수 점검 결과" className="m-0 flex w-full list-none flex-col gap-2 rounded-md border border-[#e8b4ad] bg-white p-3.5 text-[13px]">
           {intake.problems.map((p) => (
             <li key={p.reason}>

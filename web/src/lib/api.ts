@@ -135,6 +135,28 @@ export async function postPreview(body: { conversation_id: string; run_id: strin
 
 export type Intake = { supported: boolean; problems: { code: string; reason: string; alternative: string }[]; warnings: string[] }
 export const getSupport = () => getJSON<Support>('/api/support')
+// 진단만 하는 새 형식 (LIBERO, LeRobot)
+export type FormatSource = { id: string; format: 'libero' | 'lerobot'; task: string; n_demos: number | null; error: string | null }
+type Spread = { min: number; median: number; max: number }
+type Features = { length: number; idle_ratio: number; path_length: number; gripper_switches: number }
+export type FormatReport = {
+  id: string
+  format: 'libero' | 'lerobot'
+  task: string
+  robot?: string
+  n_demos: number
+  signals: Record<keyof Features, Spread>
+  constant_signals: string[]
+  duplicate_pairs?: number
+  object_start_spread?: Record<string, { x_range_m: number; y_range_m: number }> | null
+  excluded_motionless?: string[]
+  missing?: string[]
+  not_provided: string[]
+  notice: string
+  reference_order: (Features & { rank: number; id: string })[]
+}
+export const getFormats = () => getJSON<{ sources: FormatSource[] }>('/api/formats')
+export const getFormat = (id: string) => getJSON<FormatReport>(`/api/formats/${encodeURIComponent(id)}`)
 export const getOverview = () => getJSON<Overview>('/api/overview')
 export const getResults = () => getJSON<Results>('/api/results')
 export const getRuns = () => getJSON<{ runs: RunRow[] }>('/api/runs')
