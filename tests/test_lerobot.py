@@ -32,7 +32,7 @@ def test_diagnose_orders_all_without_recommending():
     assert [x["id"] for x in r["reference_order"]] == ["episode_1", "episode_2", "episode_0"]
     assert r["constant_signals"] == ["정지 비율", "그리퍼 개폐"]
     md = L.message_md(r)
-    assert "근거 없음" in md and "검증 안 된 참고 순서" in md and "손끝 위치" in md and "만들지 않는 것: 추천 개수" in md
+    assert "참고 순서" in md and "점수 순" in md and "근거 없음" not in md and "관절 값의 변화" in md and "만들지 않는 것: 추천 개수" in md
     assert not any(k in r for k in ("budget", "recommend", "kit"))
 
 

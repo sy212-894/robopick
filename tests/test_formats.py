@@ -50,7 +50,7 @@ def test_uploaded_libero_is_diagnosed_but_not_selectable(raw, tmp_path, monkeypa
     f = raw / "libero_sample" / "cup_demo.hdf5"
     r = intake.check(f)
     assert r["supported"] is False and [p["code"] for p in r["problems"]] == ["LIBERO"]
-    assert "진단만" in r["message_md"] and "근거 없음" in r["message_md"] and "참고 순서" in r["message_md"]
+    assert "진단만" in r["message_md"] and "근거 없음" not in r["message_md"] and "참고 순서" in r["message_md"]
     monkeypatch.setattr(web, "settings", dataclasses.replace(web.settings, upload_root=tmp_path / "up"))
     body = TestClient(web.app).post("/api/data", params={"name": "cup_demo.hdf5"}, content=f.read_bytes()).json()
     assert body["support"]["supported"] is False and body["support"]["problems"][0]["code"] == "LIBERO"

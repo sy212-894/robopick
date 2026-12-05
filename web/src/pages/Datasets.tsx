@@ -72,8 +72,8 @@ function DiagnosisOnly() {
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-baseline gap-3">
-        <h2 className="m-0 text-[22px] font-bold">진단만 되는 데이터 (LIBERO, LeRobot)</h2>
-        <span className="text-sm text-sub">추천 개수와 학습 키트가 없습니다. 근거 없음</span>
+        <h2 className="m-0 text-[22px] font-bold">LIBERO, LeRobot</h2>
+        <span className="text-sm text-sub">선별 조건이 맞지 않아 데이터셋 진단만 가능합니다.</span>
       </div>
       {error && <p role="alert" className="text-sm text-danger">목록을 불러오지 못했습니다. 중계 서버가 켜져 있는지 확인해 주세요.</p>}
       {data && data.sources.length === 0 && <p className="text-sm text-sub">받아 둔 데이터가 없습니다.</p>}

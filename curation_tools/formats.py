@@ -15,7 +15,7 @@ ID_RE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z_.-]{0,150}$")
 # 화면에 보일 한국어 이름. 파일의 영어 작업 설명을 옮긴 것이고, 여기 없는 데이터는 영어 설명을 그대로 보인다
 NAMES = {
     "lerobot_so101": "분홍 레고 블록을 투명 상자에 담기",
-    "lerobot_so101_sim_blue_cube": "파란 큐브를 초록 상자에 담기 (시뮬레이션)",
+    "lerobot_so101_sim_blue_cube": "파란 큐브를 초록 상자에 담기",
     "lerobot_svla_so100_pickplace": "큐브를 집어 상자에 담기",
     "lerobot_svla_so100_sorting": "빨간 큐브는 오른쪽, 파란 큐브는 왼쪽 상자에 담기",
     "lerobot_svla_so100_stacking": "빨간 큐브를 파란 큐브 위에 쌓기",

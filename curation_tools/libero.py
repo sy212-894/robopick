@@ -121,10 +121,15 @@ def diagnose(path: Path) -> dict:
             "not_provided": ["추천 개수", "선별", "학습 키트", "성공률 시험", "숙련도 규칙 점검 (라벨 없음)"]}
 
 
+# 대화의 진단 글에 쓰는 참고 순서 설명. 웹 진단 화면(Format.tsx)과 같은 문장이다 (2026-12-05 사용자 결정)
+ORDER_TEXT = ["숙련된 사람의 조작에서 흔한 특징 네 가지를 보고 매긴 점수 순입니다.", "",
+              "길이가 짧고, 덜 멈추고, 덜 이동하고, 그리퍼를 덜 여닫을수록 좋다고 평가합니다."]
+
+
 def message_md(r: dict) -> str:
     """사용자에게 그대로 보여 줄 요약. 숫자는 diagnose의 것만 쓴다."""
     names = dict(zip(SCORE_SIGNALS, SIGNAL_LABELS))
-    lines = [f"## 진단 결과 (LIBERO, 근거 없음)", "", f"파일: {r['file']} · 시범 {r['n_demos']}개" + (f" · 작업: {r['task']}" if r["task"] else ""), "",
+    lines = ["## 진단 결과 (LIBERO)", "", f"파일: {r['file']} · 시범 {r['n_demos']}개" + (f" · 작업: {r['task']}" if r["task"] else ""), "",
              "| 신호 | 최소 | 가운데 | 최대 |", "|---|---|---|---|"]
     lines += [f"| {names[s]} | {v['min']} | {v['median']} | {v['max']} |" for s, v in r["signals"].items()]
     if r["constant_signals"]:
@@ -135,7 +140,7 @@ def message_md(r: dict) -> str:
     else:
         lines.append("- 물체 처음 위치의 폭: " + ", ".join(f"{k} x {v['x_range_m']}m, y {v['y_range_m']}m" for k, v in r["object_start_spread"].items()))
     if r["reference_order"]:
-        lines += ["", f"### 참고 순서 (앞 10개)", "", r["notice"] + ".", "",
+        lines += ["", "### 참고 순서 (앞 10개)", "", *ORDER_TEXT, "",
                   "순서: " + ", ".join(x["id"] for x in r["reference_order"][:10])]
     lines += ["", "만들지 않는 것: " + ", ".join(r["not_provided"])]
     return "\n".join(lines)

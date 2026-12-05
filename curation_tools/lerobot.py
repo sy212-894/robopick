@@ -128,21 +128,21 @@ def diagnose(root: Path) -> dict:
 
 def message_md(r: dict) -> str:
     """사용자에게 그대로 보여 줄 요약. 숫자는 diagnose의 것만 쓴다."""
+    from curation_tools.libero import ORDER_TEXT
     from curation_tools.select_demos import SCORE_SIGNALS, SIGNAL_LABELS
 
     names = dict(zip(SCORE_SIGNALS, SIGNAL_LABELS))
-    lines = ["## 진단 결과 (LeRobot, 관절 기준, 근거 없음)", "",
+    lines = ["## 진단 결과 (LeRobot, 관절 기준)", "",
              f"데이터: {r['file']} · 로봇: {r['robot'] or '적혀 있지 않음'} · 에피소드 {r['n_demos']}개" + (f" · 작업: {r['task']}" if r["task"] else ""), "",
              "| 신호 | 최소 | 가운데 | 최대 |", "|---|---|---|---|"]
     lines += [f"| {names[s]} | {v['min']} | {v['median']} | {v['max']} |" for s, v in r["signals"].items()]
-    lines.append(f"\n- 이동 거리와 정지 비율은 관절 값의 변화로 계산했습니다 (정지: 프레임 간 변화 {r['idle_threshold']} 미만, 파일의 단위 그대로). 다른 형식의 값과 비교할 수 없습니다")
+    lines.append("\n- 이동 거리와 정지 비율은 관절 값의 변화입니다.")
     if r["excluded_motionless"]:
         lines.append(f"- 팔이 한 번도 정지 기준을 넘게 움직이지 않아 위 표와 참고 순서에서 뺀 에피소드 {len(r['excluded_motionless'])}개: {', '.join(r['excluded_motionless'])}")
     if r["constant_signals"]:
         lines.append(f"- 모든 에피소드의 값이 같아 순서에 영향이 없는 신호: {', '.join(r['constant_signals'])}")
-    lines.append("- 쓰지 못한 것: " + ", ".join(r["missing"]))
     if r["reference_order"]:
-        lines += ["", "### 참고 순서 (앞 10개)", "", r["notice"] + ".", "",
+        lines += ["", "### 참고 순서 (앞 10개)", "", *ORDER_TEXT, "",
                   "순서: " + ", ".join(x["id"] for x in r["reference_order"][:10])]
     lines += ["", "만들지 않는 것: " + ", ".join(r["not_provided"])]
     return "\n".join(lines)

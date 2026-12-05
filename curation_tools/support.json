@@ -9,22 +9,22 @@
     "unsupported_envs": {"TwoArmTransport": "Transport", "ToolHang": "Tool Hang"}
   },
   "groups": [
-    {"key": "yes", "title": "됩니다", "rows": [
-      {"item": "Can MH, Square MH", "detail": "진단, 선별, 학습 키트. 학습 실험 근거가 있습니다"},
+    {"key": "yes", "title": "가능", "rows": [
+      {"item": "Can MH, Square MH", "detail": "진단, 선별, 학습 키트. 학습 실험 근거 존재"},
       {"item": "Panda 로봇의 robomimic 파일", "detail": "행동 7차원, low_dim .hdf5, 2GB 이하"},
-      {"item": "train 필터 키가 없는 파일", "detail": "시범 전체를 선별 후보로 씁니다"}
+      {"item": "train 필터 키가 없는 파일", "detail": "시범 전체를 선별 후보로 사용"}
     ]},
-    {"key": "partial", "title": "일부만 됩니다", "rows": [
-      {"item": "Lift MH", "detail": "진단, 선별, 학습 키트까지. 학습 실험이 없어 '근거 없음'입니다"},
-      {"item": "그 밖의 Panda 데이터 (PH, MG, 내 파일)", "detail": "진단과 선별은 되지만 추천 개수의 근거가 없습니다"},
-      {"item": "LIBERO .hdf5", "detail": "진단과 '검증 안 된 참고 순서'까지. 추천 개수와 학습 키트는 없습니다"},
-      {"item": "LeRobot v3 (내 컴퓨터에 받아 둔 폴더)", "detail": "데이터셋 화면에서 관절 기준 진단과 '검증 안 된 참고 순서'까지. 대화와 올리기는 안 됩니다"}
+    {"key": "partial", "title": "부분 가능", "rows": [
+      {"item": "Lift MH", "detail": "진단, 선별, 학습 키트까지 가능"},
+      {"item": "그 밖의 Panda 데이터 (PH, MG, 내 파일)", "detail": "진단과 선별 가능. 추천 개수 근거 부족"},
+      {"item": "LIBERO .hdf5", "detail": "진단과 참고 순서 제공"},
+      {"item": "LeRobot v3 (내 컴퓨터에 받아 둔 폴더)", "detail": "진단과 참고 순서 제공"}
     ]},
-    {"key": "no", "title": "안 됩니다", "rows": [
-      {"item": "Panda가 아닌 로봇", "detail": "선별 전에 막습니다"},
-      {"item": "두 팔 데이터, Transport, Tool Hang", "detail": "행동 구성이나 작업이 지원 범위 밖입니다"},
-      {"item": "이미지만 있고 좌표 값이 없는 파일", "detail": "low_dim 형식으로 다시 뽑아야 합니다"},
-      {"item": "LeRobot 올리기, rosbag, csv, zip", "detail": "올릴 수 있는 것은 robomimic과 LIBERO의 .hdf5입니다"}
+    {"key": "no", "title": "불가능", "rows": [
+      {"item": "Panda가 아닌 로봇", "detail": "선별 전에 차단"},
+      {"item": "두 팔 데이터, Transport, Tool Hang", "detail": "행동 구성이나 작업이 지원 범위 밖"},
+      {"item": "이미지만 있고 좌표 값이 없는 파일", "detail": "low_dim 형식으로 변환 필요"},
+      {"item": "LeRobot 올리기, rosbag, csv, zip", "detail": "robomimic과 LIBERO의 .hdf5만 가능"}
     ]},
     {"key": "unknown", "title": "확인하지 않았습니다", "rows": [
       {"item": "실제 로봇에서 모은 데이터", "detail": "학습 키트의 노트북은 시뮬레이터가 있어야 성공률을 잴 수 있습니다"},

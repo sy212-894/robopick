@@ -37,12 +37,11 @@ function Detail({ id }: { id: string }) {
           <header>
             <div className="mb-3 flex flex-wrap gap-2 text-[13px]">
               <span className="rounded-full border border-field px-3 py-1">{d.format === 'libero' ? 'LIBERO' : 'LeRobot (관절 기준)'}</span>
-              <span className="rounded-full border border-[#e8b4ad] px-3 py-1 text-danger">근거 없음</span>
             </div>
             <h1 className="m-0 mb-2 text-[30px] font-semibold">{d.name}</h1>
             <p className="m-0 mb-2 text-[13px] break-all text-sub">
               파일 이름 <span className="font-mono">{d.id}</span>
-              {d.task ? ` · 파일에 적힌 작업 설명 "${d.task}"` : ''}
+              {d.task ? ` · 작업 설명 "${d.task}"` : ''}
             </p>
             <p className="m-0 text-[15px] text-body">
               시범 {d.n_demos}개{d.robot ? ` · 로봇 ${d.robot}` : ''} · 진단만 합니다. {d.not_provided.join(', ')}은 만들지 않습니다.
@@ -87,16 +86,16 @@ function Detail({ id }: { id: string }) {
                     .join(' / ')}
                 </li>
               )}
-              {d.missing && <li>쓰지 못한 것: {d.missing.join(', ')}</li>}
-              {d.format === 'lerobot' && <li>이동 거리와 정지 비율은 관절 값의 변화입니다. 다른 형식이나 다른 로봇의 값과 비교할 수 없습니다</li>}
+              {d.format === 'lerobot' && <li>이동 거리와 정지 비율은 관절 값의 변화입니다.</li>}
             </ul>
           </section>
 
           <section aria-label="참고 순서">
-            <h2 className="m-0 mb-2 text-xl font-semibold">검증 안 된 참고 순서</h2>
-            <p className="m-0 mb-1 text-sm text-danger">{d.notice}.</p>
+            <h2 className="m-0 mb-2 text-xl font-semibold">참고 순서</h2>
             <p className="m-0 mb-4 text-sm text-body">
-              길이가 짧고, 덜 멈추고, 덜 돌아가고, 그리퍼를 덜 여닫은 순서입니다. 작업에 성공했는지는 보지 않습니다.
+              숙련된 사람의 조작에서 흔한 특징 네 가지를 보고 매긴 점수 순입니다.
+              <br />
+              길이가 짧고, 덜 멈추고, 덜 이동하고, 그리퍼를 덜 여닫을수록 좋다고 평가합니다.
             </p>
             <div className="overflow-x-auto">
               <table className="w-full max-w-[820px] border-collapse text-sm">

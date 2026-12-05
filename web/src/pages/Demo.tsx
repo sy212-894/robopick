@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Markdown from '../components/Markdown'
 import ToolCards from '../components/ToolCards'
+import SupportRange from '../components/SupportRange'
 import { getDoc, postPreview, postStop, type Intake } from '../lib/api'
 import { toolInput, toolResult, type Call } from '../lib/tools'
 import ResultUpload from '../components/ResultUpload'
@@ -369,6 +370,8 @@ export default function Demo() {
             공개 데이터를 고르거나 내 데이터를 올려 요청하세요. 데이터를 분석해 위치 편중·중복을 진단하고, 실험으로 확인된 개수를 추천합니다. 사람이 개수를 확정하면 학습 전에 좋은 시범을 골라 바로 돌릴 수 있는 학습 키트를 줍니다. 학습은 자기 환경에서 하고, 결과 파일을 올리면 판정합니다.
           </p>
         </div>
+
+        {phase === 'idle' && <SupportRange />}
 
         <div className="flex flex-wrap items-start gap-6">
           <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-4">
