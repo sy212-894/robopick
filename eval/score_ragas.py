@@ -31,9 +31,9 @@ SAME_LANGUAGE = " Write the generated question in the same language as the given
 METRICS = ["faithfulness", "answer_relevancy", "context_precision", "context_recall"]
 
 
-def load_samples(run: str, limit: int | None = None) -> list[dict]:
+def load_samples(run: str, limit: int | None = None, questions_file: Path = QUESTIONS) -> list[dict]:
     """채점할 입력. 답이 있는 문항의 첫 번째 생성 답을 쓴다. 실패한 답이 있으면 알리고 멈춘다."""
-    q = {x["id"]: x for x in map(json.loads, QUESTIONS.read_text(encoding="utf-8").splitlines()) if x["answerable"]}
+    q = {x["id"]: x for x in map(json.loads, questions_file.read_text(encoding="utf-8").splitlines()) if x["answerable"]}
     path = RESULTS / run / "answers.jsonl"
     latest = {}
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -157,11 +157,12 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--run", required=True)
     p.add_argument("--limit", type=int)
+    p.add_argument("--questions", type=Path, default=QUESTIONS)
     p.add_argument("--repeat", type=int, default=1)
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--refill", action="store_true", help="저장된 채점에서 실패한 점수만 다시 채점")
     a = p.parse_args()
-    samples = load_samples(a.run, a.limit)
+    samples = load_samples(a.run, a.limit, a.questions)
     print(f"채점 대상 {len(samples)}문항, 반복 {a.repeat}, 판사 {JUDGE_MODEL}, 임베딩 {EMBED_MODEL}")
     if a.dry_run:
         build_metrics("dry-run")

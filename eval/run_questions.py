@@ -145,13 +145,13 @@ def done_keys(path: Path) -> set[tuple[str, int]]:
     return {(r["id"], r["rep"]) for r in rows if r["status"] not in ("error", "no_finish")}
 
 
-async def run(name: str, ids: list[str] | None, repeat: int) -> None:
+async def run(name: str, ids: list[str] | None, repeat: int, questions_file: Path = QUESTIONS) -> None:
     from webapi.config import load
 
     settings = load()
     if not settings.dify_api_key:
         raise SystemExit("webapi/.env에 DIFY_API_KEY가 없습니다")
-    questions = [json.loads(line) for line in QUESTIONS.read_text(encoding="utf-8").splitlines() if line.strip()]
+    questions = [json.loads(line) for line in questions_file.read_text(encoding="utf-8").splitlines() if line.strip()]
     if ids:
         unknown = set(ids) - {q["id"] for q in questions}
         if unknown:
@@ -169,7 +169,8 @@ async def run(name: str, ids: list[str] | None, repeat: int) -> None:
             raise SystemExit("이 실행 이름의 기록은 다른 흐름에서 만든 것입니다. --run 이름을 바꾸세요")
     else:
         meta = {"run": name, "started_at": dt.datetime.now().isoformat(timespec="seconds"), "flow": version,
-                "questions_commit": _git("log", "-1", "--format=%h", "--", "eval/questions.jsonl"),
+                "questions_file": questions_file.name,
+                "questions_commit": _git("log", "-1", "--format=%h", "--", f"eval/{questions_file.name}"),
                 "cost_note": "LLM 사용량만. 임베딩과 리랭커 비용은 미집계"}
         meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     answers = out / "answers.jsonl"
@@ -192,8 +193,9 @@ def main() -> None:
     p.add_argument("--run", required=True, help="결과 폴더 이름")
     p.add_argument("--ids", nargs="*", help="일부 질문만")
     p.add_argument("--repeat", type=int, default=1)
+    p.add_argument("--questions", type=Path, default=QUESTIONS, help="질문 파일 (기본 eval/questions.jsonl)")
     a = p.parse_args()
-    asyncio.run(run(a.run, a.ids, a.repeat))
+    asyncio.run(run(a.run, a.ids, a.repeat, a.questions))
 
 
 if __name__ == "__main__":
