@@ -25,7 +25,7 @@ FINAL_N, EARLY_N = 100, 30  # 1주차 최종 평가 기준 (계획의 rollout_n�
 SHORT_N = 30  # 빠른 시험과 확인 학습의 시험 횟수 (정식 시험 위치의 앞 30개)
 CONFIRM_SMALL = 60
 MODES = {"curated": "main", "compare": "main", "quick": "quick", "confirm": "confirm"}
-MEASURED_PATH = Path(__file__).resolve().parent / "data" / "measured.json"  # 키트를 실제로 돌려 잰 GPU 메모리
+MEASURED_PATH = Path(__file__).resolve().parent / "measured.json"  # 키트를 실제로 돌려 잰 GPU 메모리
 KINDS = {
     "curated": {"file": "train_curated.ipynb", "title": "선별 데이터로 학습", "after": "결과 확인 (성공률과 근거표의 비슷한 실험)"},
     "compare": {"file": "train_compare.ipynb", "title": "선별·무작위·전체 비교 학습", "after": "선별 효과 판정 (무작위보다 나은지, 전체 대비 하락 5%p 이내인지)"},

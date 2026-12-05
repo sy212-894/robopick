@@ -17,12 +17,13 @@ SMALL = 60  # 항상 보여 주는 작은 선택지. 이 개수 이하는 평가
 MIN_BUDGET = 10
 TIME_NOTE = "시간은 예상이며 실제와 다를 수 있습니다 (Kaggle T4 GPU 기준)."
 # (정식, 빠른 시험, 확인 학습) 묶음 하나의 예상 분
-METHOD_MINUTES = {"can": (25, 13, 10), "square": (38, 20, 16)}
-SMALL_FORMAL = {"can": 38, "square": 38}
+# Lift의 확인 학습 7분은 Kaggle T4 실측(설치 포함 3묶음 약 21분, 2026-12-05). 정식·빠른 시험은 재지 않아 Can의 예상을 쓴다
+METHOD_MINUTES = {"can": (25, 13, 10), "square": (38, 20, 16), "lift": (25, 13, 7)}
+SMALL_FORMAL = {"can": 38, "square": 38, "lift": 38}
 
 
 def _family(dataset: str) -> str:
-    return "square" if dataset == "square_mh" else "can"
+    return {"square_mh": "square", "lift_mh": "lift"}.get(dataset, "can")
 
 
 def method_minutes(dataset: str, budget: int) -> tuple[int, int, int]:
