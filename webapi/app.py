@@ -97,7 +97,7 @@ async def chat(request: Request):
 
 
 async def _with_evidence(stream):
-    """Dify 흐름을 그대로 넘기면서, 근거 검색 노드가 끝나면 화면용 evidence 이벤트를 하나 더 보낸다."""
+    """Dify 흐름을 그대로 넘기면서, 근거를 합치는 노드가 끝나면 화면용 evidence 이벤트를 하나 더 보낸다."""
     async for ev in stream:
         yield ev
         try:
@@ -105,8 +105,10 @@ async def _with_evidence(stream):
         except (ValueError, UnicodeDecodeError):
             continue
         d = e.get("data") or {}
-        if e.get("event") == "node_finished" and d.get("node_type") == "knowledge-retrieval":
-            yield dify.sse({"event": "evidence", "docs": data.evidence(d.get("outputs") or {}, settings.kb_dir)})
+        out = d.get("outputs") or {}
+        # 검색을 두 번 하므로, 합치는 노드("근거 정리")가 모델에 넘긴 조각을 화면에 보여준다
+        if e.get("event") == "node_finished" and d.get("node_id") == "ctx" and "chunks" in out:
+            yield dify.sse({"event": "evidence", "docs": data.evidence({"result": out["chunks"]}, settings.kb_dir)})
 
 
 async def approve(request: Request):

@@ -24,6 +24,16 @@ def test_parse_events():
     assert r["tools"] == ["analyze_data"]
 
 
+def test_merged_chunks_replace_raw_retrieval():
+    def node(nid, kind, key, text):
+        return {"event": "node_finished", "data": {"node_id": nid, "node_type": kind, "outputs": {
+            key: [{"content": text, "metadata": {"document_name": "a.md", "score": 0.5}}]}}}
+
+    r = R.parse_events([node("retrieval", "knowledge-retrieval", "result", "x"),
+                        node("retrieval2", "knowledge-retrieval", "result", "y"), node("ctx", "code", "chunks", "z")])
+    assert [c["content"] for c in r["contexts"]] == ["z"]
+
+
 def test_parse_paused_and_error():
     assert R.parse_events([{"event": "human_input_required", "data": {}}])["status"] == "paused"
     r = R.parse_events([{"event": "error", "message": "끊김"}])

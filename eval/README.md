@@ -54,3 +54,9 @@
 전후 비교와 남은 문제는 [results/after/comparison.md](results/after/comparison.md). 요약: RAGAS 0.953/0.800/0.852/0.932, 행동 19/20, 보고 숫자 미확인 0, 확인 카드까지 17.1초.
 
 새 질문 `holdout.jsonl` 20문항(T01~T20)은 흐름을 고치기 전에 커밋했다. `--questions eval/holdout.jsonl`로 실행한다.
+
+## 새 질문 `holdout2.jsonl` (V01~V18, 2026-12-05)
+- 3단계 2차 수정(검색어 나누기, 답 규칙)을 만들기 전에 커밋하고 수정 전 흐름에서 먼저 쟀다
+- 2026-12-05 V08 정답의 "6명"을 "여섯 명"으로 표기만 고쳤다. 근거 절이 영어 단어(Six)로 써서 숫자 대조 테스트에 걸렸다. 뜻과 질문은 같다
+- `eval.section_recall --run <이름> --questions eval/holdout2.jsonl`: 정답의 근거 절이 검색에 들어왔는지 센다 (비용 없음)
+

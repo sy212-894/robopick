@@ -45,6 +45,36 @@ def test_clean_fixes_copied_url_and_removes_claim():
     assert "지웠습니다" in run("clean_plain", text="https://example.com/made-up", chunks=chunks)["text"]
 
 
+def chunk(text):
+    return {"content": text, "metadata": {"document_name": "a.md", "score": 0.5}}
+
+
+def test_query_is_split_into_two_searches():
+    assert run("qsplit", text="What is A?\nWhat is B?", query="q") == {"q1": "What is A?", "q2": "What is B?"}
+    assert run("qsplit", text="1. What is A?", query="q") == {"q1": "What is A?", "q2": "What is A?"}
+    assert run("qsplit", text="", query="원래 질문")["q1"] == "원래 질문"
+
+
+def test_two_results_are_merged_without_duplicates_or_front_matter():
+    out = run("ctx", chunks=[chunk("A\n1"), chunk("---\ntitle: x"), chunk("B\n2")],
+              chunks2=[chunk("C\n3"), chunk("A\n1")], query="질문")
+    assert [c["content"] for c in out["chunks"]] == ["A\n1", "C\n3", "B\n2"]
+    assert "title: x" not in out["text"] and out["budget"] == "0"
+    assert run("ctx", chunks=[], chunks2=[], query="")["text"] == "(검색된 문서 없음)"
+
+
+def test_context_block_is_removed_from_answer():
+    out = run("clean_plain", text="확인할 수 없습니다.\n\n<context>\n[X]\n- y\n</context>", chunks=[])["text"]
+    assert out == "확인할 수 없습니다."
+
+
+def test_both_searches_feed_the_merge():
+    edges = {(e["source"], e["target"]) for e in GRAPH["edges"]}
+    assert {("translate", "qsplit"), ("qsplit", "retrieval"), ("qsplit", "retrieval2"), ("retrieval", "ctx"),
+            ("retrieval2", "ctx")} <= edges and ("translate", "retrieval") not in edges
+    assert NODES["agent"]["agent_parameters"]["context"]["value"] == ["ctx", "chunks"]
+
+
 def test_review_warning_is_shown():
     review = [{"verdict": "pass", "run_id": "R-1", "issues": [], "sets": {}, "train_set": {},
                "warnings": [{"check": "position_shift", "detail": "선별 도구 검사: 칸 안 위치 쏠림: ['x2y2']"}]}]
