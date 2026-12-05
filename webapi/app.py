@@ -8,6 +8,7 @@ API
   GET  /api/support                지원 범위 (첫 화면의 표, 접수 점검과 같은 파일)
   POST /api/chat                   {query, conversation_id?} → Dify 이벤트 실시간 흐름 (SSE)
   POST /api/approve                {form_token, action, workflow_run_id, conversation_id, inputs?} → 이어지는 흐름 + final_message
+  POST /api/stop                   {task_id, conversation_id} → 중지를 기록하고 Dify 실행을 멈춘다
   GET  /api/message/{대화ID}        마지막 메시지 (답변, 사용량, 근거 문서)
   GET  /api/runs                   실행 기록 목록 (events.jsonl, 대화별 요약)
   GET  /api/runs/{대화ID}           대화의 이벤트 (?download=1이면 원본 JSON 파일로)
@@ -126,6 +127,21 @@ async def approve(request: Request):
     stream = dify.approve_stream(settings.dify_api_base, settings.dify_api_key, b["form_token"], b["action"],
                                  b["workflow_run_id"], b.get("conversation_id") or "", inputs)
     return StreamingResponse(stream, media_type="text/event-stream", headers=SSE_HEADERS)
+
+
+async def stop(request: Request):
+    """실행 중지. 먼저 기록해 도구 서버가 새 선별·키트를 막게 하고, 그다음 Dify 흐름을 멈춘다."""
+    if not settings.dify_api_key:
+        return _no_key()
+    b = await _body(request)
+    task_id, sid = str(b.get("task_id") or ""), str(b.get("conversation_id") or "")
+    if not SID_RE.match(task_id) or not SID_RE.match(sid):
+        return JSONResponse({"detail": "task_id, conversation_id가 필요합니다"}, status_code=400)
+    _record(sid, "stopped", task_id=task_id)
+    ok, why = await dify.stop(settings.dify_api_base, settings.dify_api_key, task_id)
+    if not ok:
+        return JSONResponse({"detail": f"중지는 기록해 새 선별·키트는 막았지만 Dify 실행을 멈추지 못했습니다: {why}"}, status_code=502)
+    return JSONResponse({"ok": True})
 
 
 async def message(request: Request):
@@ -327,6 +343,7 @@ routes = [
     Route("/api/support", support),
     Route("/api/chat", chat, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]),
+    Route("/api/stop", stop, methods=["POST"]),
     Route("/api/message/{sid}", message),
     Route("/api/runs", runs),
     Route("/api/runs/{sid}", run_detail),

@@ -392,10 +392,26 @@ def _confirmed_weights(detail: str) -> tuple[int, ...] | None:
         return None
 
 
+def _require_not_stopped(session_id: str | None, tool: str, run_id: str | None) -> None:
+    """사용자가 중지한 뒤 새 확정이 없으면 선별과 키트를 시작하지 않는다. Dify의 중지가 실패해도 막는 두 번째 층."""
+    stopped = False
+    for e in (_events(session_id) if session_id else []):
+        if e.get("tool") == "web" and e.get("event") == "stopped":
+            stopped = True
+        elif e.get("event") == "agent_log" and e.get("stage") == "approval" and e.get("agent_event") == "approved":
+            stopped = False
+    if not stopped:
+        return
+    why = "사용자가 실행을 중지했습니다"
+    write_event({"session_id": session_id, "tool": tool, "event": "gate_refused", "run_id": run_id, "reason": why})
+    raise ValueError(f"{why}. 다시 요청해 개수를 확정한 뒤에만 진행합니다")
+
+
 def _require_confirmation(session_id: str | None, analysis_run_id: str, budget: int,
                           weights: tuple[int, ...] | None) -> None:
     """이 대화에서 사람이 이 분석에 대해 마지막으로 남긴 답이 "이 개수·가중치로 확정"일 때만 통과한다 (C5).
     weights가 None이면 가중치는 보지 않는다 (전부 쓰는 경우)."""
+    _require_not_stopped(session_id, "select_demos", analysis_run_id)
     marks = [e for e in (_events(session_id) if session_id else [])
              if e.get("event") == "agent_log" and e.get("stage") == "approval" and e.get("run_id") == analysis_run_id]
     last = marks[-1] if marks else None
@@ -550,6 +566,7 @@ def build_kit(run_id: str | None = None, session_id: str | None = None) -> dict[
                      "fingerprint": kit["fingerprint"]})
         return {"status": "ok", **kit, "download": f"/api/kit/{target}/<파일 이름>"}
 
+    _require_not_stopped(session_id, "build_kit", run_id)
     return _traced("build_kit", {"run_id": run_id}, session_id, work)
 
 
