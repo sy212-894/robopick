@@ -42,11 +42,11 @@ def merge(experiment: str, docs: list[dict]) -> dict:
     """시드별 결과 파일을 하나로 합친다. 지문, 설정, 시험 위치가 다르면 거절한다."""
     spec = EXPERIMENTS[experiment]
     first = docs[0]
+    if any(d["mode"] != f"{experiment}_main" or d["dataset"] != spec["dataset"] for d in docs):
+        raise ValueError(f"{experiment} 본 실험의 결과 파일이 아니다")
     epoch = spec["epoch"] or first["config"]["judge_epoch"]
     runs: dict = {}
     for d in docs:
-        if d["mode"] != f"{experiment}_main" or d["dataset"] != spec["dataset"]:
-            raise ValueError(f"{experiment} 본 실험의 결과 파일이 아니다")
         if d["fingerprint"] != first["fingerprint"] or d["config"] != first["config"]:
             raise ValueError("결과 파일의 지문이나 설정이 서로 다르다")
         if d["eval_seed"] != EVAL_SEED or d["config"]["rollout_horizon"] != HORIZON:
