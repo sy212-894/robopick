@@ -5,6 +5,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+import dataclasses
 from starlette.testclient import TestClient
 
 from webapi import app as A
@@ -98,7 +99,7 @@ def test_approve_submits_then_streams_and_final(tmp_path, monkeypatch):
     def handler(req: httpx.Request) -> httpx.Response:
         calls.append((req.method, req.url.path, dict(req.url.params)))
         if req.url.path.endswith("/form/human_input/tok"):
-            assert json.loads(req.content) == {"inputs": {"budget": "120"}, "action": "select", "user": "web-demo"}
+            assert json.loads(req.content) == {"inputs": {"budget": "120", "weights": "1,1,1,1"}, "action": "select", "user": "web-demo"}
             return httpx.Response(200, json={})
         if req.url.path.endswith("/workflow/w1/events"):
             return httpx.Response(200, text='data: {"event": "message", "answer": "승인되었습니다"}\n\n'
@@ -306,3 +307,27 @@ def test_upload_data(tmp_path, monkeypatch):
     assert c.post("/api/data?name=t.hdf5", content=b"not hdf5 at all").status_code == 400        # HDF5 아님
     assert c.post("/api/data?name=../x.hdf5", content=good.read_bytes()).status_code == 400      # 이름 검사
     assert sorted(p.name for p in (tmp_path / "up").iterdir()) == ["my.hdf5", "my_1.hdf5"]
+
+
+@pytest.mark.parametrize("sent, expected", [({"budget": "135"}, {"budget": "135", "weights": "1,1,1,1"}),
+                                            ({"budget": "60", "weights": "2,1,1,1"}, {"budget": "60", "weights": "2,1,1,1"})])
+def test_approve_fills_default_weights_for_old_screen(monkeypatch, sent, expected):
+    """가중치 칸이 없는 예전 화면이 열려 있어도 확정이 거절되지 않는다. 보낸 가중치는 바꾸지 않는다."""
+    got = {}
+
+    async def fake(base, key, token, action, run, conv, inputs):
+        got.update(inputs)
+        yield b""
+
+    monkeypatch.setattr(A.dify, "approve_stream", fake)
+    monkeypatch.setattr(A, "settings", dataclasses.replace(A.settings, dify_api_key="k"))
+    TestClient(A.app).post("/api/approve", json={"form_token": "t", "action": "select", "workflow_run_id": "w", "inputs": sent})
+    assert got == expected
+
+
+def test_screen_is_not_served_from_stale_cache(tmp_path, monkeypatch):
+    (tmp_path / "index.html").write_text("<!doctype html>", encoding="utf-8")
+    monkeypatch.setattr(A, "settings", dataclasses.replace(A.settings, web_dist=tmp_path))
+    r = TestClient(A.app).get("/select")
+    assert r.headers["cache-control"] == "no-cache"
+

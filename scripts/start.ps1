@@ -22,7 +22,7 @@ function Wait-Until([scriptblock]$Ok, [int]$Seconds, [string]$What) {
 }
 # 새 창에서 conda 환경 curation으로 파이썬 모듈을 띄운다. 창을 닫지 않아서 오류가 나면 그 창에서 볼 수 있다
 function Start-Module([string]$Module, [string]$Title) {
-    $cmd = "`$Host.UI.RawUI.WindowTitle='$Title'; Set-Location '$Repo'; `$env:PYTHONIOENCODING='utf-8'; conda run --no-capture-output -n curation python -m $Module"
+    $cmd = "`$Host.UI.RawUI.WindowTitle='$Title'; Set-Location '$Repo'; `$env:PYTHONIOENCODING='utf-8'; Remove-Item Env:TZ -ErrorAction SilentlyContinue; conda run --no-capture-output -n curation python -m $Module"
     Start-Process powershell -ArgumentList '-NoExit', '-Command', $cmd -WindowStyle Minimized
 }
 

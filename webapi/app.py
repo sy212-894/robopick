@@ -124,6 +124,9 @@ async def approve(request: Request):
     if (not isinstance(b.get("action"), str) or not b.get("form_token") or not b.get("workflow_run_id")
             or not isinstance(inputs, dict) or not all(isinstance(v, str) and len(v) <= 200 for v in inputs.values())):
         return JSONResponse({"detail": "form_token, workflow_run_id, action, inputs(문자열 값)가 필요합니다"}, status_code=400)
+    # 가중치 칸이 생기기 전의 화면이 열려 있으면 weights를 보내지 않아 Dify가 거절한다. 그 화면에는 바꿀 칸이 없으므로 기본값을 넣는다
+    if "budget" in inputs and not inputs.get("weights"):
+        inputs = {**inputs, "weights": "1,1,1,1"}
     stream = dify.approve_stream(settings.dify_api_base, settings.dify_api_key, b["form_token"], b["action"],
                                  b["workflow_run_id"], b.get("conversation_id") or "", inputs)
     return StreamingResponse(stream, media_type="text/event-stream", headers=SSE_HEADERS)
@@ -334,7 +337,8 @@ async def spa(request: Request):
         return JSONResponse({"detail": "없는 API입니다"}, status_code=404)
     index = settings.web_dist / "index.html"
     if index.exists():
-        return FileResponse(index)
+        # 화면을 다시 빌드한 뒤에도 브라우저가 예전 index.html(예전 화면)을 쓰지 않게, 열 때마다 새 판인지 확인하게 한다
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
     return JSONResponse({"detail": "화면이 빌드되지 않았습니다. web 폴더에서 npm run dev 또는 npm run build"}, status_code=404)
 
 

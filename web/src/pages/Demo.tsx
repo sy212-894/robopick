@@ -666,6 +666,10 @@ function Confirm({ diag, form, sid, busy, action, onDecide }: {
       <div className="mt-3">
         <Markdown text={shownBody} />
       </div>
+      <p className="mt-4 mb-0 rounded-md bg-line-soft px-3.5 py-2.5 text-[13px] leading-normal text-ink">
+        <b>무엇을 보고 고르나:</b> 짧게 끝낸 시범, 덜 멈춘 시범, 덜 돌아간 시범, 그리퍼를 덜 여닫은 시범에 높은 점수를 주고, 물체 처음 위치의 칸마다 나눠 고릅니다.
+        아래의 '실험함'과 '근거 없음'은 이렇게 고른 데이터로 <b>학습했을 때의 성공률을 실험으로 확인했는지</b>를 말합니다.
+      </p>
       {plans.length > 0 && (
         <fieldset className="m-0 mt-5 border-0 p-0" disabled={busy}>
           <legend className="mb-2 p-0 text-[15px] font-semibold">몇 개를 고를지</legend>
