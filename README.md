@@ -105,7 +105,7 @@ robomimic Can (여러 사람이 모은 시범 300개, 학습 후보 270개) 기�
 
 ## 실행
 
-필요한 것: Windows 11, Docker Desktop(Dify), conda 환경 `curation` (Python 3.10, h5py, numpy, `mcp[cli]<2`), Node.js(화면 빌드), OpenRouter API 키(Dify에 설정).
+필요한 것: Windows 11, Docker Desktop(Dify), conda 환경 `curation` (Python 3.10, h5py, numpy, pyarrow, `mcp[cli]<2`), Node.js(화면 빌드), OpenRouter API 키(Dify에 설정).
 
 한 번에 켜기 (PowerShell, 이 폴더에서). Dify → MCP 도구 서버 → 화면 빌드 → 중계 서버 순서로 켜고 브라우저를 엽니다.
 
