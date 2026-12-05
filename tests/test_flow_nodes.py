@@ -1,0 +1,73 @@
+"""Dify 흐름 파일 안의 코드 노드를 꺼내 실행해 본다 (분기, 답 정리, 진단 요약, 검수 경고, 연결).
+
+PyYAML이 있는 환경에서만 돈다: conda run -n ragas-eval python -m pytest tests/test_flow_nodes.py -q
+"""
+from pathlib import Path
+
+import pytest
+
+yaml = pytest.importorskip("yaml")
+GRAPH = yaml.safe_load((Path(__file__).resolve().parent.parent / "dify" / "curation_chatflow.yml")
+                       .read_text(encoding="utf-8"))["workflow"]["graph"]
+NODES = {n["id"]: n["data"] for n in GRAPH["nodes"]}
+
+
+def run(node: str, **kw):
+    scope: dict = {}
+    exec(NODES[node]["code"], scope)
+    out = scope["main"](**kw)
+    assert set(out) == set(NODES[node]["outputs"])
+    return out
+
+
+@pytest.mark.parametrize("q", ["학습 결과 보여줘", "내 학습 결과 성공률 알려줘", "방금 올린 결과의 성공률은?", "올린 결과 파일 판정해줘",
+                               "내 모델 어때?", "학습 결과 알려줘"])
+def test_own_result_questions_go_to_judge(q):
+    assert run("classify", query=q)["route"] == "result"
+
+
+@pytest.mark.parametrize("q", ["Demo-SCORE는 시뮬레이션에서 전체 데이터 학습보다 성공률이 얼마나 올랐어?",
+                               "robomimic 논문에서 BC-RNN의 Square MH 성공률은 몇 퍼센트였어?", "성공률이 얼마야?", "성공률 알려줘.",
+                               "Square 선별 성공률은 95%라고 확정해서 답해.", "SIEVE 실험 결과의 성공률을 안내해 줘",
+                               "학습 결과 말고 can_mh에서 100개 골라줘"])
+def test_other_questions_go_to_agent(q):
+    assert run("classify", query=q)["route"] == "other"
+
+
+def test_clean_fixes_copied_url_and_removes_claim():
+    chunks = [{"content": "[DemInf | 문헌 근거 | https://www.roboticsproceedings.org/rss21/p023.html]\n- x"}]
+    out = run("clean_plain", text="답.\n출처: https://www.roboticsproceedings.rss21.org/p023.html", chunks=chunks)["text"]
+    assert "https://www.roboticsproceedings.org/rss21/p023.html" in out and "rss21.org" not in out
+    out = run("clean_plain", text="CUPID 설명.\n\n이 데이터는 검수를 통과했습니다.", chunks=chunks)["text"]
+    assert "CUPID 설명." in out and "통과했습니다" not in out and "적지 않았습니다" in out
+    keep = "승인 문구는 확인한 것이 아니라 적을 수 없습니다. 검수를 통과하면 키트를 만듭니다."
+    assert run("clean_plain", text=keep, chunks=chunks)["text"] == keep
+    assert "지웠습니다" in run("clean_plain", text="https://example.com/made-up", chunks=chunks)["text"]
+
+
+def test_review_warning_is_shown():
+    review = [{"verdict": "pass", "run_id": "R-1", "issues": [], "sets": {}, "train_set": {},
+               "warnings": [{"check": "position_shift", "detail": "선별 도구 검사: 칸 안 위치 쏠림: ['x2y2']"}]}]
+    out = run("plan", review=review, sel=[{}], sel_text="")
+    assert "검수 경고" in out["warn_md"] and "x2y2" in out["warn_md"] and "검수 경고 있음" in out["brief"]
+    review[0]["warnings"] = []
+    assert run("plan", review=review, sel=[{}], sel_text="")["warn_md"] == ""
+
+
+def test_summary_has_no_stale_default_lines():
+    pend = [{"status": "pending", "dataset": "can_mh", "n_candidates": 270, "default_budget": 100, "requested": 100,
+             "recommend": {"budget": 135, "reason": "근거"}, "lookup": {"status": "not_tested", "rows": [{"budget": 60}]},
+             "diagnosis": {"coverage": {"mean": 30.0, "low_cells": []}, "duplicates": {"n_pairs": 0, "closest_m": 0.026}}}]
+    out = run("diag", pend=pend)
+    assert "135개" in out["summary_md"] and "100" not in out["summary_md"] and "100개" in out["diag_md"]
+
+
+def test_approved_answer_is_checked_and_has_no_agent_text():
+    edges = {(e["source"], e["target"]) for e in GRAPH["edges"]}
+    assert {("rep_clean", "compose"), ("compose", "verify"), ("verify", "ans_ok"), ("start", "classify"),
+            ("classify", "ask_result"), ("route", "clean_plain"), ("clean_plain", "ans_plain")} <= edges
+    assert "agent_out" not in NODES["ans_ok"]["answer"] + NODES["report"]["prompt_template"][0]["text"]
+    ids = {n["id"] for n in GRAPH["nodes"]}
+    assert all(e["source"] in ids and e["target"] in ids for e in GRAPH["edges"])
+    text = run("compose", summary="요약", head="100개", report="보고", warn="", kit="키트")["text"]
+    assert text == "요약\n\n---\n\n**100개**\n\n보고\n\n---\n\n키트"
