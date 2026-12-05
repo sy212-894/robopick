@@ -1,0 +1,235 @@
+{
+ "questions": 32,
+ "complete": 31,
+ "sections_got": 39,
+ "sections_need": 40,
+ "mean_contexts": 3.53,
+ "items": [
+  {
+   "id": "S01",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 6
+  },
+  {
+   "id": "S02",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 1
+  },
+  {
+   "id": "S03",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 3
+  },
+  {
+   "id": "S04",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 3
+  },
+  {
+   "id": "S05",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 3
+  },
+  {
+   "id": "S06",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 4
+  },
+  {
+   "id": "S07",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 3
+  },
+  {
+   "id": "S08",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 4
+  },
+  {
+   "id": "S09",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 3
+  },
+  {
+   "id": "S10",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 5
+  },
+  {
+   "id": "S11",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 4
+  },
+  {
+   "id": "S12",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 3
+  },
+  {
+   "id": "S13",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 4
+  },
+  {
+   "id": "S14",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 4
+  },
+  {
+   "id": "S15",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 2
+  },
+  {
+   "id": "S16",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 3
+  },
+  {
+   "id": "S17",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 3
+  },
+  {
+   "id": "S18",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 4
+  },
+  {
+   "id": "S19",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 3
+  },
+  {
+   "id": "S20",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 3
+  },
+  {
+   "id": "S21",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 4
+  },
+  {
+   "id": "S22",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 4
+  },
+  {
+   "id": "S23",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 2
+  },
+  {
+   "id": "S24",
+   "need": 1,
+   "got": 1,
+   "missing": [],
+   "contexts": 2
+  },
+  {
+   "id": "M01",
+   "need": 2,
+   "got": 2,
+   "missing": [],
+   "contexts": 6
+  },
+  {
+   "id": "M02",
+   "need": 2,
+   "got": 2,
+   "missing": [],
+   "contexts": 3
+  },
+  {
+   "id": "M03",
+   "need": 2,
+   "got": 2,
+   "missing": [],
+   "contexts": 7
+  },
+  {
+   "id": "M04",
+   "need": 2,
+   "got": 2,
+   "missing": [],
+   "contexts": 3
+  },
+  {
+   "id": "M05",
+   "need": 2,
+   "got": 2,
+   "missing": [],
+   "contexts": 6
+  },
+  {
+   "id": "M06",
+   "need": 2,
+   "got": 1,
+   "missing": [
+    "02_robomimic_dataset_structure.md / `data` group attributes"
+   ],
+   "contexts": 2
+  },
+  {
+   "id": "M07",
+   "need": 2,
+   "got": 2,
+   "missing": [],
+   "contexts": 2
+  },
+  {
+   "id": "M08",
+   "need": 2,
+   "got": 2,
+   "missing": [],
+   "contexts": 4
+  }
+ ]
+}

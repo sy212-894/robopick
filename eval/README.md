@@ -59,4 +59,4 @@
 - 3단계 2차 수정(검색어 나누기, 답 규칙)을 만들기 전에 커밋하고 수정 전 흐름에서 먼저 쟀다
 - 2026-12-05 V08 정답의 "6명"을 "여섯 명"으로 표기만 고쳤다. 근거 절이 영어 단어(Six)로 써서 숫자 대조 테스트에 걸렸다. 뜻과 질문은 같다
 - `eval.section_recall --run <이름> --questions eval/holdout2.jsonl`: 정답의 근거 절이 검색에 들어왔는지 센다 (비용 없음)
-
+- 2차 수정 전후 결과: [results/after2/comparison.md](results/after2/comparison.md) (`holdout2-before`, `holdout2-after`, `after2`)
