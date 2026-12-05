@@ -30,11 +30,13 @@ Write-Host '[1/5] Dify' -ForegroundColor Cyan
 if (Test-Url 'http://localhost/') {
     Write-Host '      이미 켜져 있음'
 } else {
-    docker info *> $null
-    if ($LASTEXITCODE -ne 0) {
+    # Docker가 꺼져 있으면 docker info가 stderr에 쓰는데, ErrorActionPreference=Stop에서는 그것만으로 스크립트가 멈춘다.
+    # 출력은 cmd 안에서 버리고 종료 코드만 본다
+    function Test-Docker { cmd /c 'docker info >nul 2>nul'; return $LASTEXITCODE -eq 0 }
+    if (-not (Test-Docker)) {
         Write-Host '      Docker Desktop 시작'
         Start-Process 'C:\Program Files\Docker\Docker\Docker Desktop.exe'
-        Wait-Until { docker info *> $null; $LASTEXITCODE -eq 0 } 180 'Docker'
+        Wait-Until { Test-Docker } 180 'Docker'
     }
     Write-Host '      docker compose up -d'
     Push-Location $DifyDir; try { docker compose up -d } finally { Pop-Location }
