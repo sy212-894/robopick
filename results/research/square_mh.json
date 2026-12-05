@@ -1,71 +1,136 @@
 {
  "dataset": "square_mh",
  "evidence": {
-  "status": "근거 있음",
+  "status": "추천 근거 확인 안 됨",
   "recommend": {
-   "budget": 150,
-   "basis": "drop_vs_full",
-   "reason": "150개에서 전체 데이터 대비 하락이 5%p 이내로 확인됨 (신뢰구간 위쪽 끝 +0.6%p, Square 150 (docs/06))"
+   "budget": null,
+   "basis": null,
+   "reason": "이 데이터는 학습 실험을 했지만 추천할 근거가 확인되지 않았습니다. 기본값 150개를 쓰며, 이 개수가 좋다는 근거는 없습니다"
   },
   "rows": [
    {
     "budget": 150,
-    "experiment": "Square 150 (docs/06)",
-    "source": "R-20261012-square-select",
+    "experiment": "B1 Square 재실험 (600 epoch, 시험 500 step)",
+    "source": "results/stage2/b1",
     "rates": {
      "curated": {
       "set": "curated_150",
-      "success": 43,
-      "rollouts": 150,
-      "rate": 0.2867,
+      "success": 110,
+      "rollouts": 300,
+      "rate": 0.3667,
       "ci95": [
-       0.2203,
-       0.3637
+       0.3141,
+       0.4226
       ]
      },
      "random": {
       "set": "random_150",
-      "success": 27,
-      "rollouts": 150,
-      "rate": 0.18,
+      "success": 97,
+      "rollouts": 300,
+      "rate": 0.3233,
       "ci95": [
-       0.1268,
-       0.2492
+       0.2729,
+       0.3782
       ]
      },
      "train": {
       "set": "train",
-      "success": 30,
-      "rollouts": 150,
-      "rate": 0.2,
+      "success": 127,
+      "rollouts": 300,
+      "rate": 0.4233,
       "ci95": [
-       0.1438,
-       0.2711
+       0.3687,
+       0.4799
       ]
      }
     },
     "gain_vs_random": {
-     "diff": 0.1067,
+     "diff": 0.0433,
      "ci95": [
-      0.0049,
-      0.2085
+      -0.0331,
+      0.1198
      ],
-     "verdict": "차이 있음 (높음)",
+     "verdict": "구분 불가",
      "n_seeds": 3
     },
     "drop_vs_full": {
-     "diff": -0.0867,
+     "diff": 0.0567,
      "ci95": [
-      -0.1793,
-      0.0059
+      -0.0213,
+      0.1347
      ],
      "verdict": "구분 불가",
      "n_seeds": 3,
-     "confirmed": true
+     "confirmed": false
+    },
+    "conditions": {
+     "epoch": 600,
+     "horizon": 500,
+     "eval_n": 100
+    },
+    "previous": {
+     "experiment": "Square 150 (docs/06)",
+     "source": "R-20261012-square-select",
+     "rates": {
+      "curated": {
+       "set": "curated_150",
+       "success": 43,
+       "rollouts": 150,
+       "rate": 0.2867,
+       "ci95": [
+        0.2203,
+        0.3637
+       ]
+      },
+      "random": {
+       "set": "random_150",
+       "success": 27,
+       "rollouts": 150,
+       "rate": 0.18,
+       "ci95": [
+        0.1268,
+        0.2492
+       ]
+      },
+      "train": {
+       "set": "train",
+       "success": 30,
+       "rollouts": 150,
+       "rate": 0.2,
+       "ci95": [
+        0.1438,
+        0.2711
+       ]
+      }
+     },
+     "gain_vs_random": {
+      "diff": 0.1067,
+      "ci95": [
+       0.0049,
+       0.2085
+      ],
+      "verdict": "차이 있음 (높음)",
+      "n_seeds": 3
+     },
+     "drop_vs_full": {
+      "diff": -0.0867,
+      "ci95": [
+       -0.1793,
+       0.0059
+      ],
+      "verdict": "구분 불가",
+      "n_seeds": 3,
+      "confirmed": true
+     },
+     "conditions": {
+      "epoch": 600,
+      "horizon": 400,
+      "eval_n": 50
+     }
     }
    }
   ],
-  "table_built_at": "2026-10-17T13:17:18"
+  "table_built_at": "2026-12-06T03:03:51"
  },
  "sources": {
   "status": "직접 읽음",
@@ -76,7 +141,8 @@
    "robopick/exp-14-evidence",
    "robopick/exp-20-rule-check",
    "robopick/exp-23-baseline",
-   "robopick/exp-25-formats"
+   "robopick/exp-25-formats",
+   "robopick/exp-26-evidence"
   ],
   "history": [
    {
@@ -108,9 +174,14 @@
     "date": "2026-12-05",
     "page": "robopick/exp-25-formats",
     "file": "results/rule_check_b6.json"
+   },
+   {
+    "date": "2026-12-06",
+    "page": "robopick/exp-26-evidence",
+    "file": "results/evidence.json"
    }
   ],
-  "read_at": "2026-12-06T01:58:20"
+  "read_at": "2026-12-06T03:24:53"
  },
  "gaps": [],
  "rule": "수치는 근거표와 판정 코드의 것이고, gbrain은 출처만 알려 준다"

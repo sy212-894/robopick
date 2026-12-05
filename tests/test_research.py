@@ -33,13 +33,13 @@ def test_numbers_come_only_from_the_table(name, tmp_path):
 
 def test_busy_uses_snapshot_then_says_unchecked(tmp_path):
     snap = tmp_path / "s.json"
-    none = R.research("lift_mh", run=busy, snapshot=snap)
+    none = R.research("transport_mh", run=busy, snapshot=snap)
     assert none["sources"]["status"] == "출처 점검 불가" and any("출처를 확인하지 못했다" in g for g in none["gaps"])
     assert none["evidence"]["status"] == "근거 없음"
     can = R.research("can_mh", run=busy, snapshot=snap)
     assert can["evidence"]["rows"]                           # 수치는 그대로 낸다
-    R.research("lift_mh", run=fake, snapshot=snap)
-    copy = R.research("lift_mh", run=busy, snapshot=snap)
+    R.research("transport_mh", run=fake, snapshot=snap)
+    copy = R.research("transport_mh", run=busy, snapshot=snap)
     assert copy["sources"]["status"] == "사본" and "읽어 둔 사본" in copy["sources"]["note"]
     assert copy["sources"]["experiments"] == ["robopick/exp-06-square", "robopick/exp-20-rule-check"]
 

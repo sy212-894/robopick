@@ -61,8 +61,13 @@ def test_options_with_evidence():
     assert [x["minutes"] for x in o] == [38, 25, 25]
 
 
-def test_options_without_evidence():
+def test_options_lift_after_main_run():
     o = P.options("lift_mh", 270)
+    assert o[1]["recommended"] and "160 epoch" in o[1]["evidence"] and "더 길게 학습했을 때" in o[1]["evidence"]
+
+
+def test_options_without_evidence():
+    o = P.options("my_data", 270)
     assert budgets(o) == [60, 150, 270] and "기본값" in o[1]["label"] and not any(x["recommended"] for x in o)
     assert all("근거 없음" in x["evidence"] for x in o) and all(isinstance(x["minutes"], int) for x in o)
 

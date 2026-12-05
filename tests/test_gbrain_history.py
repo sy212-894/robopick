@@ -29,6 +29,11 @@ def test_numbers_match_result_files():
     assert f"{b6['transport']['two_arms']['score_spearman']:.3f}" in "".join(h["transport-mh"])
     q = load("results/selection_quality/square_mh.json")["results"][0]["metrics"]["skilled_rate"]
     assert f"숙련 선택률 {q['ours']:.3f}" in "".join(h["square-mh"])
+    row = next(r for r in load("results/evidence.json")["rows"] if r["dataset"] == "square_mh" and r["budget"] == 150)
+    assert row["previous"]
+    b1 = "".join(h["square-mh"])
+    assert "선별 150개 110/300, 무작위 150개 97/300, 전체 127/300" in b1 and "+4.3%p 구분 불가" in b1
+    assert "선별 150개 287/300, 무작위 150개 234/300, 전체 162/300 (160 epoch" in "".join(h["lift-mh"])
     runs = load("results/lift_mh_0a5014514363053b_confirm_kaggle.json")["runs"]
     lift = "".join(h["lift-mh"])
     assert f"선별 150개 {runs['curated_150|seed1']['success']}/30" in lift and "구분 불가" in lift
@@ -41,4 +46,5 @@ def test_numbers_match_result_files():
 def test_links_table_targets_known_pages():
     links = load("gbrain/links.json")["links"]
     assert len({(x["from"], x["to"], x["type"]) for x in links}) == len(links)
-    assert {x["type"] for x in links} == {"tests_dataset", "uses_method"}
+    assert {x["type"] for x in links} == {"tests_dataset", "uses_method", "supersedes"}
+    assert [x["to"] for x in links if x["type"] == "supersedes"] == ["robopick/exp-06-square"]

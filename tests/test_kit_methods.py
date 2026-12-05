@@ -139,11 +139,11 @@ def test_methods_table_no_longer_says_coming_soon():
 
 def test_data_without_experiments_is_told_to_run_the_confirm_notebook():
     from curation_tools import plans as P
-    for name in ("lift_mh", "my_data"):
+    for name in ("transport_mh", "my_data"):
         note = P.no_evidence_note(name)
         assert "근거 없음" in note and "train_confirm.ipynb" in note
         assert note in P.methods_md(name, 150)
-    assert P.no_evidence_note("can_mh") == "" and "근거 없음:" not in P.methods_md("can_mh", 135)
+    assert P.no_evidence_note("lift_mh") == "" and P.no_evidence_note("can_mh") == "" and "근거 없음:" not in P.methods_md("can_mh", 135)
 
 
 def test_measured_memory_line(tmp_path, monkeypatch):

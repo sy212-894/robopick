@@ -33,7 +33,7 @@ def test_lookup_nearest():
 
 
 def test_saved_table_matches_rule():
-    # 저장된 근거표로도 규칙이 돌아간다 (Can 135, Square 150)
+    # 저장된 근거표로도 규칙이 돌아간다 (Can 135. Square는 B1 재실험에서 두 기준 모두 확인되지 않아 추천 없음)
     doc = E.load()
     assert E.recommend("can_mh", doc)["budget"] == 135
-    assert E.recommend("square_mh", doc)["budget"] == 150
+    assert E.recommend("square_mh", doc)["budget"] is None

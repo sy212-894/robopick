@@ -1,5 +1,5 @@
 {
- "built_at": "2026-10-17T13:17:18",
+ "built_at": "2026-12-06T03:03:51",
  "rule": "전체 대비 하락 5%p 이내가 확인된 가장 작은 개수 → 없으면 무작위보다 높다고 확인된 가장 큰 개수 → 없으면 추천 없음 (주 판정 기준, 2026-10-17 예산 60 2차 결과 전에 정함)",
  "max_drop": 0.05,
  "rows": [
@@ -202,59 +202,187 @@
   {
    "dataset": "square_mh",
    "budget": 150,
-   "experiment": "Square 150 (docs/06)",
-   "source": "R-20261012-square-select",
+   "experiment": "B1 Square 재실험 (600 epoch, 시험 500 step)",
+   "source": "results/stage2/b1",
    "rates": {
     "curated": {
      "set": "curated_150",
-     "success": 43,
-     "rollouts": 150,
-     "rate": 0.2867,
+     "success": 110,
+     "rollouts": 300,
+     "rate": 0.3667,
      "ci95": [
-      0.2203,
-      0.3637
+      0.3141,
+      0.4226
      ]
     },
     "random": {
      "set": "random_150",
-     "success": 27,
-     "rollouts": 150,
-     "rate": 0.18,
+     "success": 97,
+     "rollouts": 300,
+     "rate": 0.3233,
      "ci95": [
-      0.1268,
-      0.2492
+      0.2729,
+      0.3782
      ]
     },
     "train": {
      "set": "train",
-     "success": 30,
-     "rollouts": 150,
-     "rate": 0.2,
+     "success": 127,
+     "rollouts": 300,
+     "rate": 0.4233,
      "ci95": [
-      0.1438,
-      0.2711
+      0.3687,
+      0.4799
      ]
     }
    },
+   "conditions": {
+    "epoch": 600,
+    "horizon": 500,
+    "eval_n": 100
+   },
    "gain_vs_random": {
-    "diff": 0.1067,
+    "diff": 0.0433,
     "ci95": [
-     0.0049,
-     0.2085
+     -0.0331,
+     0.1198
+    ],
+    "verdict": "구분 불가",
+    "n_seeds": 3
+   },
+   "drop_vs_full": {
+    "diff": 0.0567,
+    "ci95": [
+     -0.0213,
+     0.1347
+    ],
+    "verdict": "구분 불가",
+    "n_seeds": 3,
+    "confirmed": false
+   },
+   "previous": {
+    "experiment": "Square 150 (docs/06)",
+    "source": "R-20261012-square-select",
+    "rates": {
+     "curated": {
+      "set": "curated_150",
+      "success": 43,
+      "rollouts": 150,
+      "rate": 0.2867,
+      "ci95": [
+       0.2203,
+       0.3637
+      ]
+     },
+     "random": {
+      "set": "random_150",
+      "success": 27,
+      "rollouts": 150,
+      "rate": 0.18,
+      "ci95": [
+       0.1268,
+       0.2492
+      ]
+     },
+     "train": {
+      "set": "train",
+      "success": 30,
+      "rollouts": 150,
+      "rate": 0.2,
+      "ci95": [
+       0.1438,
+       0.2711
+      ]
+     }
+    },
+    "gain_vs_random": {
+     "diff": 0.1067,
+     "ci95": [
+      0.0049,
+      0.2085
+     ],
+     "verdict": "차이 있음 (높음)",
+     "n_seeds": 3
+    },
+    "drop_vs_full": {
+     "diff": -0.0867,
+     "ci95": [
+      -0.1793,
+      0.0059
+     ],
+     "verdict": "구분 불가",
+     "n_seeds": 3,
+     "confirmed": true
+    },
+    "conditions": {
+     "epoch": 600,
+     "horizon": 400,
+     "eval_n": 50
+    }
+   }
+  },
+  {
+   "dataset": "lift_mh",
+   "budget": 150,
+   "experiment": "B2 Lift (160 epoch, 시험 500 step)",
+   "source": "results/stage2/b2",
+   "rates": {
+    "curated": {
+     "set": "curated_150",
+     "success": 287,
+     "rollouts": 300,
+     "rate": 0.9567,
+     "ci95": [
+      0.9273,
+      0.9745
+     ]
+    },
+    "random": {
+     "set": "random_150",
+     "success": 234,
+     "rollouts": 300,
+     "rate": 0.78,
+     "ci95": [
+      0.7297,
+      0.8232
+     ]
+    },
+    "train": {
+     "set": "train",
+     "success": 162,
+     "rollouts": 300,
+     "rate": 0.54,
+     "ci95": [
+      0.4835,
+      0.5955
+     ]
+    }
+   },
+   "conditions": {
+    "epoch": 160,
+    "horizon": 500,
+    "eval_n": 100
+   },
+   "gain_vs_random": {
+    "diff": 0.1767,
+    "ci95": [
+     0.1279,
+     0.2255
     ],
     "verdict": "차이 있음 (높음)",
     "n_seeds": 3
    },
    "drop_vs_full": {
-    "diff": -0.0867,
+    "diff": -0.4167,
     "ci95": [
-     -0.1793,
-     0.0059
+     -0.4755,
+     -0.3578
     ],
-    "verdict": "구분 불가",
+    "verdict": "더 나쁨",
     "n_seeds": 3,
     "confirmed": true
-   }
+   },
+   "notice": "학습 중간인 160 epoch 한 시점의 결과이며, 더 길게 학습했을 때도 선별이 낫다는 근거는 아님"
   }
  ]
 }

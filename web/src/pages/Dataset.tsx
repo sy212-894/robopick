@@ -21,6 +21,7 @@ type Detail = {
   lengthNote: string
   tabs: { id: string; label: string }[]
   body: ReactNode
+  checkText: string // 직접 확인하기의 첫 문장: 이 데이터에서 무엇이 아직 확인되지 않았는지
 }
 
 const ORDER = ['x0y2', 'x1y2', 'x2y2', 'x0y1', 'x1y1', 'x2y1', 'x0y0', 'x1y0', 'x2y0']
@@ -234,17 +235,62 @@ function CanExp() {
   )
 }
 
-// ---------- Square: 묶음별 성공률 + 비교 표 ----------
+// ---------- 본 실험 비교: 묶음별 성공률 + 비교 표 (Square, Lift) ----------
 
-const SQ_SETS: [string, number, string, boolean][] = [
-  ['선별 150', 28.7, '11 / 15 / 17', true],
-  ['전체 270', 20.0, '7 / 8 / 15', false],
-  ['무작위 150', 18.0, '5 / 13 / 9', false],
+type SetRow = [string, number, string, boolean]
+type DiffRow = [string, string, string, boolean]
+
+function Compare({ epoch, max, sets, rows, note }: { epoch: number; max: number; sets: SetRow[]; rows: DiffRow[]; note: string }) {
+  return (
+    <div className="grid gap-8 lg:grid-cols-2">
+      <figure className={`${box} m-0`}>
+        <div className="mb-4 text-[15px] font-semibold">묶음별 성공률 ({epoch} epoch, 시드 3 × 시험 100)</div>
+        <div className="flex flex-col gap-3.5">
+          {sets.map(([name, v, seeds, ours]) => (
+            <div key={name} className="grid grid-cols-[90px_minmax(0,1fr)_64px_110px] items-center gap-3 text-sm">
+              <span className={ours ? 'font-semibold' : ''}>{name}</span>
+              <div className="h-[18px] bg-line-soft">
+                <div className={`h-[18px] ${ours ? 'bg-accent' : 'bg-field'}`} style={{ width: `${(v / max) * 100}%` }} />
+              </div>
+              <span className="text-right font-mono">{v.toFixed(1)}%</span>
+              <span className="font-mono text-xs text-sub">{seeds}</span>
+            </div>
+          ))}
+        </div>
+        <figcaption className="mt-3.5 text-[13px] text-sub">오른쪽 숫자는 시드 1 / 2 / 3의 성공 횟수 (각 100회)</figcaption>
+      </figure>
+      <div className="overflow-hidden rounded-[10px] border border-line">
+        <div className="grid grid-cols-[minmax(0,1fr)_70px_190px] gap-3 bg-paper px-5 py-3 text-[13px] text-sub">
+          <span>비교</span>
+          <span>차이</span>
+          <span>결과</span>
+        </div>
+        {rows.map(([k, v, r, strong]) => (
+          <div key={k} className="grid grid-cols-[minmax(0,1fr)_70px_190px] gap-3 border-t border-line-soft px-5 py-3.5 text-sm">
+            <span>{k}</span>
+            <span className="font-mono">{v}</span>
+            <span className={strong ? 'text-ok-ink' : 'text-body'}>{r}</span>
+          </div>
+        ))}
+        <p className="m-0 border-t border-line-soft px-5 py-3.5 text-[13px] leading-[1.7] text-sub">
+          {note}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+// ---------- Square ----------
+
+// 주 결과: B1 재실험 (results/stage2/b1, 600 epoch, 시험 500 step, 새 위치 100회, 시드 3). 이전 결과는 아래에 따로 적고 합산하지 않는다
+const SQ_SETS: SetRow[] = [
+  ['선별 150', 36.7, '37 / 35 / 38', true],
+  ['전체 270', 42.3, '38 / 30 / 59', false],
+  ['무작위 150', 32.3, '22 / 43 / 32', false],
 ]
-const SQ_ROWS: [string, string, string, boolean][] = [
-  ['무작위 대비', '+10.7%p', '높음 · 시드 3개 모두', true],
-  ['전체 대비', '+8.7%p', '전체보다 높음', true],
-  ['400 epoch에서 무작위 대비', '+1.1%p', '높음 · 시드 3개 중 2개', false],
+const SQ_ROWS: DiffRow[] = [
+  ['선별 − 무작위', '+4.3%p', '구분 불가 (−3.3 ~ +12.0)', false],
+  ['전체 − 선별', '+5.7%p', '하락 기준 확인 안 됨 (−2.1 ~ +13.5)', false],
 ]
 
 function SquareExp() {
@@ -252,77 +298,86 @@ function SquareExp() {
     <section id="exp" className={sectionCls}>
       <h2 className={h2}>학습 실험</h2>
       <p className={lead}>
-        robomimic BC-RNN. Square는 어려운 동작이기에 400 epoch에서 성공률이 낮아 600 epoch까지 더 많이 학습했고, 시험 50회로 평가했습니다. 같은 시험 위치끼리 짝지어 비교합니다.
+        robomimic BC-RNN, 600 epoch. 처음 보는 시험 위치 100곳에서 최대 500 step으로 평가한 재실험입니다. 같은 시험 위치끼리 짝지어 비교합니다.
       </p>
-      <div className="grid gap-8 lg:grid-cols-2">
-        <figure className={`${box} m-0`}>
-          <div className="mb-4 text-[15px] font-semibold">묶음별 성공률 (600 epoch, 시드 3 × 시험 50)</div>
-          <div className="flex flex-col gap-3.5">
-            {SQ_SETS.map(([name, v, seeds, ours]) => (
-              <div key={name} className="grid grid-cols-[90px_minmax(0,1fr)_64px_110px] items-center gap-3 text-sm">
-                <span className={ours ? 'font-semibold' : ''}>{name}</span>
-                <div className="h-[18px] bg-line-soft">
-                  <div className={`h-[18px] ${ours ? 'bg-accent' : 'bg-field'}`} style={{ width: `${(v / 40) * 100}%` }} />
-                </div>
-                <span className="text-right font-mono">{v.toFixed(1)}%</span>
-                <span className="font-mono text-xs text-sub">{seeds}</span>
-              </div>
-            ))}
-          </div>
-          <figcaption className="mt-3.5 text-[13px] text-sub">오른쪽 숫자는 시드 1 / 2 / 3의 성공 횟수 (각 50회)</figcaption>
-        </figure>
-        <div className="overflow-hidden rounded-[10px] border border-line">
-          <div className="grid grid-cols-[minmax(0,1fr)_90px_150px] gap-3 bg-paper px-5 py-3 text-[13px] text-sub">
-            <span>비교</span>
-            <span>차이</span>
-            <span>결과</span>
-          </div>
-          {SQ_ROWS.map(([k, v, r, strong]) => (
-            <div key={k} className="grid grid-cols-[minmax(0,1fr)_90px_150px] gap-3 border-t border-line-soft px-5 py-3.5 text-sm">
-              <span>{k}</span>
-              <span className="font-mono">{v}</span>
-              <span className={strong ? 'text-ok-ink' : 'text-body'}>{r}</span>
-            </div>
-          ))}
-          <p className="m-0 border-t border-line-soft px-5 py-3.5 text-[13px] leading-[1.7] text-sub">
-            선별은 세 시드 모두 무작위보다 높았습니다 (+12, +4, +16%p). 데이터를 56%만 쓰고도 전체보다 낮지 않았습니다.
-          </p>
-        </div>
-      </div>
+      <Compare
+        epoch={600}
+        max={60}
+        sets={SQ_SETS}
+        rows={SQ_ROWS}
+        note="괄호는 95% 신뢰구간(%p)입니다. 시드별 선별 − 무작위는 +15, −8, +6%p로 방향이 엇갈렸고, 이 결과로는 선별이 낫다고 말할 수 없습니다."
+      />
+      <p className="mt-5 mb-0 text-[13px] leading-[1.7] text-sub">
+        이전 결과 (2026-10-12, 600 epoch, 시험 400 step, 50회): 선별 28.7%, 무작위 18.0%, 전체 20.0%로 선별이 무작위보다 +10.7%p 높았습니다. 새 위치의 재실험에서는 확인되지 않았습니다. 시험 조건이 달라 위 결과와 합산하지 않습니다.
+      </p>
     </section>
   )
 }
 
-// ---------- Lift: 학습 실험 대신 직접 확인하는 방법 ----------
+// ---------- Lift ----------
 
-const LIFT_STEPS = [
-  ['01', '선별하기에서 키트 받기', '기본 150개로 고르면 데이터 파일과 노트북 두 종류가 함께 나옵니다.'],
+// B2 본 실험 (results/stage2/b2, 160 epoch, 시험 500 step, 새 위치 100회, 시드 3)
+const LIFT_SETS: SetRow[] = [
+  ['선별 150', 95.7, '98 / 89 / 100', true],
+  ['전체 270', 54.0, '78 / 18 / 66', false],
+  ['무작위 150', 78.0, '82 / 68 / 84', false],
+]
+const LIFT_ROWS: DiffRow[] = [
+  ['선별 − 무작위', '+17.7%p', '선별이 높음 (+12.8 ~ +22.6)', true],
+  ['전체 − 선별', '−41.7%p', '하락 없음 (−47.5 ~ −35.8)', true],
+]
+
+function LiftExp() {
+  return (
+    <section id="exp" className={sectionCls}>
+      <h2 className={h2}>학습 실험</h2>
+      <p className={lead}>
+        robomimic BC-RNN, 160 epoch (epoch당 100 step 고정). 처음 보는 시험 위치 100곳에서 최대 500 step으로 평가했습니다. 같은 시험 위치끼리 짝지어 비교합니다.
+      </p>
+      <Compare
+        epoch={160}
+        max={100}
+        sets={LIFT_SETS}
+        rows={LIFT_ROWS}
+        note="괄호는 95% 신뢰구간(%p)입니다. 선별은 세 시드 모두 무작위보다 높았습니다 (+16, +21, +16%p)."
+      />
+      <p className="mt-5 mb-0 text-[13px] leading-[1.7] text-sub">
+        읽을 때 주의: 학습이 끝까지 가기 전인 160 epoch 한 시점의 결과입니다. 시드 1개로 본 앞선 실행에서는 200 epoch에 무작위와 전체가 20/20, 선별 150과 전체가 29/30과 30/30이었습니다. 더 길게 학습해도 선별이 낫다고는 말할 수 없습니다. 전체 데이터는 시드에 따라 18~78%로 크게 흔들렸습니다.
+      </p>
+    </section>
+  )
+}
+
+// ---------- 공통: 자기 환경에서 직접 확인하는 방법 ----------
+
+const CHECK_STEPS = [
+  ['01', '선별하기에서 키트 받기', '진단을 보고 개수를 확정하면 선별한 데이터 파일과 학습 노트북이 함께 나옵니다.'],
   ['02', '비교 노트북 실행', '선별·무작위·전체를 같은 설정과 같은 시험 위치로 학습하고 평가합니다.'],
   ['03', '결과 올리기', '무작위보다 나은지, 전체 대비 하락이 5%p 이내인지 판정 카드로 받습니다.'],
 ]
 
-function LiftCheck() {
+function DirectCheck({ d }: { d: Detail }) {
+  const task = d.id.replace('_mh', '')
+  const name = task.charAt(0).toUpperCase() + task.slice(1)
   return (
     <section id="check" className={sectionCls}>
-      <h2 className={h2}>학습으로 확인하기</h2>
-      <p className={`${lead} mb-7`}>
-        Lift는 성공률이 쉽게 높아지는 작업이라, 몇 개를 쓸지는 직접 비교해 보고 정하는 편이 정확합니다. 학습 키트의 비교 노트북이 선별, 무작위, 전체를 같은 조건으로 학습하고, 결과 파일을 올리면 같은 기준으로 판정합니다.
-      </p>
+      <h2 className={h2}>직접 확인하기</h2>
+      <p className={`${lead} mb-7`}>{d.checkText} 학습 키트의 비교 노트북이 같은 조건으로 학습하고, 결과 파일을 올리면 같은 기준으로 판정합니다.</p>
       <div className="grid gap-5 md:grid-cols-3">
-        {LIFT_STEPS.map(([n, t, d]) => (
+        {CHECK_STEPS.map(([n, t, text]) => (
           <div key={n} className={box}>
             <div className="mb-2 font-mono text-[13px] text-sub">{n}</div>
             <div className="mb-2 text-base font-semibold">{t}</div>
-            <p className="m-0 text-sm leading-[1.7] text-body">{d}</p>
+            <p className="m-0 text-sm leading-[1.7] text-body">{text}</p>
           </div>
         ))}
       </div>
       <div className="mt-7">
         <Link
-          to="/select?q=lift 데이터로 학습할 시범 골라줘"
+          to={`/select?q=${task} 데이터로 학습할 시범 골라줘`}
           className="inline-flex h-12 items-center rounded-md bg-ink px-[22px] text-base font-medium text-white hover:no-underline"
         >
-          Lift로 선별 시작
+          {name} 데이터로 선별 시작
         </Link>
       </div>
     </section>
@@ -336,6 +391,7 @@ const EXP_TABS = [
   { id: 'diag', label: '진단' },
   { id: 'how', label: '고르는 방법' },
   { id: 'exp', label: '학습 실험' },
+  { id: 'check', label: '직접 확인하기' },
 ]
 
 const DETAILS: Record<string, Detail> = {
@@ -360,15 +416,16 @@ const DETAILS: Record<string, Detail> = {
     lengthNote: '숙련도 라벨은 각 90개씩입니다. 라벨은 선별에 쓰지 않고, 고른 결과를 확인하는 데만 씁니다 (규칙 점검: 점수 상위 절반의 숙련자 비율 56%, 하위 10%).',
     tabs: EXP_TABS,
     body: <CanExp />,
+    checkText: '위 결과는 이 서버의 학습 설정에서 나온 것입니다. 다른 개수나 학습 길이를 쓰려면 직접 비교해 보는 편이 정확합니다.',
   },
   square_mh: {
     id: 'square_mh',
     title: 'Square · 여러 사람',
     intro: '사각 너트를 집어 기둥에 끼우는 robomimic 작업. Can보다 정밀한 작업이라 시범도 깁니다. 숙련도가 다른 6명이 모은 성공 시범 300개(학습 후보 270, 검증 30)를 사용합니다.',
     stats: [
-      { label: '추천 개수', value: '150', note: '후보의 56%, 하락 기준 충족' },
-      { label: '선별 vs 무작위 150', value: '29 / 18%', note: '+10.7%p 높음' },
-      { label: '전체 270', value: '20%', note: '선별보다 낮음' },
+      { label: '기본 개수', value: '150', note: '추천 근거는 확인 안 됨' },
+      { label: '선별 vs 무작위 150', value: '37 / 32%', note: '+4.3%p, 구분 불가' },
+      { label: '전체 270', value: '42%', note: '하락 기준 확인 안 됨' },
       { label: '규칙 점검', value: '−0.71', note: '품질 점수와 숙련도 상관' },
     ],
     object: '너트',
@@ -382,15 +439,16 @@ const DETAILS: Record<string, Detail> = {
     lengthNote: '숙련도 라벨은 각 90개씩이며 선별에는 쓰지 않습니다. 규칙 점검: 점수 상위 절반의 숙련자 비율 61%, 하위 6%.',
     tabs: EXP_TABS,
     body: <SquareExp />,
+    checkText: '재실험에서 선별과 무작위가 구분되지 않았습니다. 자신의 설정에서 선별이 도움이 되는지는 직접 비교해 확인해야 합니다.',
   },
   lift_mh: {
     id: 'lift_mh',
     title: 'Lift · 여러 사람',
     intro: '탁자 위 큐브를 집어 들어 올리는 robomimic 작업. 가장 짧고 쉬운 작업이라 시범끼리 서로 많이 유사합니다. 숙련도가 다른 6명이 모은 성공 시범 300개(학습 후보 270, 검증 30)를 사용합니다.',
     stats: [
-      { label: '기본 개수', value: '150', note: '비교 학습으로 조정' },
-      { label: '거의 같은 시범', value: '632쌍', note: '가장 가까운 쌍 0.8cm' },
-      { label: '위치 편중', value: '없음', note: '9칸 모두 20개 이상' },
+      { label: '추천 개수', value: '150', note: '160 epoch에서 확인' },
+      { label: '선별 vs 무작위 150', value: '96 / 78%', note: '+17.7%p 높음' },
+      { label: '전체 270', value: '54%', note: '160 epoch에서 선별보다 낮음' },
       { label: '규칙 점검', value: '−0.71', note: '품질 점수와 숙련도 상관' },
     ],
     object: '큐브',
@@ -402,12 +460,9 @@ const DETAILS: Record<string, Detail> = {
     signalCaption: '스피어만 순위 상관, 학습 후보 270개. 신호 목록은 Can에서 정한 그대로',
     lengths: [72, 94, 147],
     lengthNote: 'Can(143 / 181 / 301 프레임)의 절반 정도 길이입니다. 숙련도 라벨은 각 90개씩이며 선별에는 쓰지 않습니다.',
-    tabs: [
-      { id: 'diag', label: '진단' },
-      { id: 'how', label: '고르는 방법' },
-      { id: 'check', label: '학습으로 확인하기' },
-    ],
-    body: <LiftCheck />,
+    tabs: EXP_TABS,
+    body: <LiftExp />,
+    checkText: '위 결과는 160 epoch 시점의 것입니다. 다른 길이로 학습하거나 다른 개수를 쓰려면 직접 비교해 보는 편이 정확합니다.',
   },
 }
 
@@ -422,6 +477,7 @@ export default function Dataset() {
       <Diagnosis d={d} />
       <How d={d} />
       {d.body}
+      <DirectCheck d={d} />
     </main>
   )
 }

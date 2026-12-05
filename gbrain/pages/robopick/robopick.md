@@ -17,8 +17,8 @@ tags: [robopick, 실전AI에이전트, 8주차-MVP]
 
 ## 데이터셋별 상태
 - [Can MH](robopick/can-mh): 학습 실험 근거 있음, 추천 135개
-- [Square MH](robopick/square-mh): 보조 근거, 추천 150개
-- [Lift MH](robopick/lift-mh): 학습 실험 없음, "근거 없음"으로 기본 150개
+- [Square MH](robopick/square-mh): 추천 근거 확인 안 됨 (2026-12-06 재실험에서 구분 불가)
+- [Lift MH](robopick/lift-mh): 추천 150개 (2026-12-06 본 실험, 160 epoch 시점)
 - [Transport MH](robopick/transport-mh): 지원하지 않음, 규칙 점검만
 - [LIBERO 서랍 닫기](robopick/libero-drawer): 진단과 참고 순서까지
 - [LeRobot 표본](robopick/lerobot-samples): 진단과 참고 순서까지
