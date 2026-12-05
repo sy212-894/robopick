@@ -9,7 +9,12 @@
 2. 6-2 이력
    - `gbrain/build_history.py`: 결과 파일에서 이력 줄과 페이지를 만든다 (시험 포함)
    - `gbrain import`, 임베딩 갱신, `gbrain timeline`으로 확인
-3. 6-3 판정 반영 (2단계 결과가 모두 온 뒤): 근거표 갱신 -> 웹 표시 -> 이력 추가. 이때 계획을 한 번 더 구체화한다
+3. 6-3 판정 반영. 규칙: [judgement_rules.md](../01_baseline/judgement_rules.md)의 2026-12-06 추가
+   - (결과 전, 완료) 반영 규칙 커밋, `curation_tools/evidence.py`와 결과 비교 화면 수정, 가짜 결과 시험
+   - 결과 3개를 `results/stage2/b1/`(Lift는 `b2/`)에 모으고 `python -m curation_tools.evidence --build`
+   - 웹의 Square 설명 페이지(`web/src/pages/Dataset.tsx`, 숫자가 직접 적혀 있음) 수정, 빌드, 서비스 재시작
+   - gbrain의 Square, Lift 페이지 결론과 이력 추가
+   - 사용자 화면 확인
 
 ## 예상 시간
 - 6-1, 6-2: 1~2시간

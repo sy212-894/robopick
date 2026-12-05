@@ -27,6 +27,10 @@ export default function ResultUpload({ sid, reweighted }: { sid: string; reweigh
     }
   }
   const names: Record<string, string> = { curated: '선별', random: '무작위', train: '전체' }
+  const rateText = (rates: Judgement['rates']) =>
+    Object.entries(rates)
+      .map(([k, x]) => `${names[k] ?? k} ${pct(x!.rate)}`)
+      .join(', ')
   const g = res?.gain_vs_random
   const d = res?.drop_vs_full
   return (
@@ -104,10 +108,16 @@ export default function ResultUpload({ sid, reweighted }: { sid: string; reweigh
               <ul className="mt-1.5 mb-0 flex list-disc flex-col gap-1 pl-5">
                 {res.evidence.rows.map((r) => (
                   <li key={`${r.dataset}-${r.budget}`}>
-                    {r.dataset} · {r.budget}개:{' '}
-                    {Object.entries(r.rates)
-                      .map(([k, x]) => `${names[k] ?? k} ${pct(x!.rate)}`)
-                      .join(', ')}
+                    {r.dataset} · {r.budget}개 · {r.experiment}: {rateText(r.rates)}
+                    {r.differs && <span className="block text-warn-ink">{r.differs}</span>}
+                    {r.notice && <span className="block text-sub">{r.notice}</span>}
+                    {r.previous && (
+                      <span className="block text-sub">
+                        이전 결과 · {r.previous.experiment}
+                        {r.previous.conditions ? ` (${r.previous.conditions.epoch} epoch, 시험 ${r.previous.conditions.horizon} step)` : ''}:{' '}
+                        {rateText(r.previous.rates)} · 지금 결과와 합산하지 않습니다
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

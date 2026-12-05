@@ -94,13 +94,16 @@ INSTALL_FIXES = [
 
 PREFLIGHT = """
 # 6b. 사전 점검: 아주 짧은 학습과 시험 1회. 설치나 환경 문제를 긴 학습 전에 드러낸다 (결과에는 쓰지 않는다)
-import glob, shutil, time
+import contextlib, glob, shutil, time
 t0 = time.time()
 pre = dict(PLAN['config'], num_epochs=1, steps_per_epoch=2, seed=1)
 pre_dir = f'{WORK}/preflight'
 shutil.rmtree(pre_dir, ignore_errors=True)
-train(make_config(pre, 'train', pre_dir, 1), device=DEV)
-evaluate(sorted(glob.glob(f'{pre_dir}/**/models/model_epoch_1.pth', recursive=True))[-1], 1, 5)
+# robomimic의 train은 출력 통로(sys.stdout)를 바꾼 채 돌려주지 않아 뒤 칸의 출력이 이 칸에 찍힌다. 감싸서 원래대로 돌린다
+os.makedirs(f'{WORK}/logs', exist_ok=True)
+with open(f'{WORK}/logs/preflight.log', 'w') as lf, contextlib.redirect_stdout(lf), contextlib.redirect_stderr(lf):
+    train(make_config(pre, 'train', pre_dir, 1), device=DEV)
+    evaluate(sorted(glob.glob(f'{pre_dir}/**/models/model_epoch_1.pth', recursive=True))[-1], 1, 5)
 print('[결과] 사전 점검 통과', round(time.time() - t0), '초', flush=True)
 """
 

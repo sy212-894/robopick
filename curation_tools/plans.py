@@ -61,10 +61,14 @@ def _evidence_text(dataset: str, budget: int, is_all: bool, doc: dict) -> str:
         return f"선별 안 함 (비교 기준) · 전체 데이터 성공률 {full}" if full else "선별 안 함 · 근거 없음"
     found = E.lookup(dataset, budget, doc)
     if found["status"] == "tested":
-        rates = found["rows"][0]["rates"]
+        row = found["rows"][0]
+        rates = row["rates"]
         parts = [f"{label} {_pct(rates, role)}" for role, label in (("curated", "선별"), ("random", "무작위"), ("train", "전체"))
                  if _pct(rates, role)]
-        return "실험함 · 성공률 " + ", ".join(parts)
+        cond = row.get("conditions")
+        extra = f" ({cond['epoch']} epoch, 시험 {cond['horizon']} step)" if cond else ""
+        extra += f" · {row['notice']}" if row.get("notice") else ""
+        return "실험함 · 성공률 " + ", ".join(parts) + extra
     return "실험 안 함" if found["status"] == "not_tested" else "근거 없음"
 
 

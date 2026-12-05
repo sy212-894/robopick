@@ -189,7 +189,15 @@ export type Judgement = {
     status: string
     same_plan: boolean
     reproduce?: { set: string; seed: number; yours: string; ours: string; same_trials: number; n: number; experiment?: string }[]
-    rows: { dataset: string; budget: number; experiment: string; rates: Partial<Record<'curated' | 'random' | 'train', Rate>> }[]
+    rows: {
+      dataset: string
+      budget: number
+      experiment: string
+      rates: Partial<Record<'curated' | 'random' | 'train', Rate>>
+      differs?: string
+      notice?: string
+      previous?: { experiment: string; rates: Partial<Record<'curated' | 'random' | 'train', Rate>>; conditions?: { epoch: number; horizon: number } | null }
+    }[]
   }
 }
 export async function postResult(sid: string, text: string): Promise<Judgement> {
