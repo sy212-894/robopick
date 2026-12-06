@@ -1,0 +1,11 @@
+{
+  "_설명": "Paperclip 직원별로 쓸 수 있는 도구와 직원 전용 입구(포트). 이 목록 밖의 도구는 직원 입구에 올라가지 않는다. log_event는 어떤 직원에게도 주지 않는다 (사람 확정 기록을 직접 쓸 수 있어서).",
+  "session_prefix": "PC-",
+  "never": ["log_event"],
+  "roles": {
+    "orchestrator": {"port": 8814, "tools": []},
+    "researcher": {"port": 8811, "tools": ["research_evidence", "recommend_budget"]},
+    "analyst": {"port": 8812, "tools": ["check_input", "analyze_data", "recommend_budget", "select_demos", "build_kit", "judge_results"]},
+    "reviewer": {"port": 8813, "tools": ["review_selection", "verify_report", "ragas_eval"]}
+  }
+}
