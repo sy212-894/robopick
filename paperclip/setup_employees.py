@@ -31,7 +31,7 @@ EMPLOYEES = {
                    "model": "google/gemma-4-26b-a4b-it", "toolsets": "terminal,file",
                    "capabilities": "근거표와 출처를 읽어 모은다. 해석과 판정은 하지 않는다."},
     "analyst": {"name": "Analyst", "role": "general", "title": "분석가 - 분석과 선별", "icon": "brain",
-                "model": "google/gemma-4-26b-a4b-it", "toolsets": "terminal,file",
+                "model": "qwen/qwen3.6-35b-a3b", "toolsets": "terminal,file",
                 "capabilities": "접수 점검, 분석, 선별안 제안, 확정 뒤 선별과 키트."},
     "reviewer": {"name": "Reviewer", "role": "qa", "title": "검수자 - 숫자와 근거 대조", "icon": "shield",
                  "model": "z-ai/glm-5.3", "toolsets": "terminal,file",
@@ -90,9 +90,22 @@ def link_skills(home: Path) -> list[str]:
     return out
 
 
+INSTRUCTION_ROOT = Path("C:/paperclip/setup/employees")
+
+
+def write_instructions(role: str) -> Path:
+    """직원마다 지시 파일을 따로 둔다. 한 파일을 같이 쓰면 마지막에 쓴 직원의 지시가 모두에게 적용된다 (2026-12-06 발견)."""
+    d = INSTRUCTION_ROOT / role
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "AGENTS.md").write_text((ROOT / "instructions" / f"{role}.md").read_text(encoding="utf-8"), encoding="utf-8")
+    return d
+
+
 def adapter_config(role: str, home: Path) -> dict:
     spec = EMPLOYEES[role]
-    return {"hermesCommand": str(HERMES / "bin" / "hermes.exe"), "cwd": CWD, "timeoutSec": 600, "maxTurns": 20, "maxTurnsPerRun": 20,
+    d = write_instructions(role)
+    return {"instructionsFilePath": str(d / "AGENTS.md"), "instructionsRootPath": str(d), "instructionsEntryFile": "AGENTS.md",
+            "instructionsBundleMode": "external","hermesCommand": str(HERMES / "bin" / "hermes.exe"), "cwd": CWD, "timeoutSec": 600, "maxTurns": 20, "maxTurnsPerRun": 20,
             "toolsets": spec["toolsets"] + (",curation" if EMP.tools_of(role) else ""), "model": spec["model"], "provider": "openrouter", "env": {"HERMES_HOME": str(home)}}
 
 
@@ -121,8 +134,11 @@ def main() -> None:
             r = api("POST", f"/companies/{COMPANY}/agents", {**body, "instructionsBundle": {"entryFile": "AGENTS.md", "files": {"AGENTS.md": md}}})
             aid = (r.get("agent") or r)["id"]
             AGENT_IDS[role] = aid
-        api("PATCH", f"/agents/{aid}/instructions-bundle", {"entryFile": "AGENTS.md", "files": {"AGENTS.md": md}})
+        api("PATCH", f"/agents/{aid}", {"adapterConfig": adapter_config(role, home)})
         print("적용", role, aid)
+    import shutil
+    for f in ("paperclip_api_utf8.py", "pc_submit.py"):
+        shutil.copy(ROOT / "tools" / f, Path(CWD) / "out" / f)
     (ROOT / "agent_ids.json").write_text(json.dumps(AGENT_IDS, indent=1), encoding="utf-8")
 
 
