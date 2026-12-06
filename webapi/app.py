@@ -4,6 +4,8 @@
 개발 중 화면은 web/에서 npm run dev (http://localhost:5173, /api는 이 서버로 넘어옴)
 
 API
+  GET  /api/public                 공개 모드 여부, 접속 코드를 입력했는지 (공개 모드에서만 의미가 있다)
+  POST /api/login                  {code} → 공개 모드의 접속 코드 확인 후 쿠키 설정
   GET  /api/health                 Dify(키 확인 포함)·도구 서버 연결 상태
   GET  /api/support                지원 범위 (첫 화면의 표, 접수 점검과 같은 파일)
   GET  /api/formats, /api/formats/{id}  진단만 하는 새 형식(LIBERO, LeRobot)의 목록과 진단
@@ -31,6 +33,7 @@ import re
 
 import httpx
 from starlette.applications import Starlette
+from starlette.middleware import Middleware
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response, StreamingResponse
@@ -40,6 +43,7 @@ from starlette.staticfiles import StaticFiles
 from curation_tools import formats, intake, judge
 from curation_tools import select_demos
 from webapi import data, dify
+from webapi.guard import Guard
 from webapi.config import Settings, load
 
 settings: Settings = load()
@@ -81,6 +85,11 @@ async def _check_tools() -> dict:
 async def health(request: Request) -> JSONResponse:
     d, t = await asyncio.gather(_check_dify(), _check_tools())
     return JSONResponse({"dify": d, "tools": t})
+
+
+async def public(request: Request) -> JSONResponse:
+    """공개 모드가 아닐 때의 답. 공개 모드에서는 Guard가 먼저 답한다."""
+    return JSONResponse({"public": False})
 
 
 async def _body(request: Request) -> dict:
@@ -359,6 +368,7 @@ async def spa(request: Request):
 
 
 routes = [
+    Route("/api/public", public),
     Route("/api/health", health),
     Route("/api/support", support),
     Route("/api/formats", format_list),
@@ -379,7 +389,7 @@ routes = [
     Route("/api/results/{sid}", upload_result, methods=["POST"]),
     Route("/api/data", upload_data, methods=["POST"]),
 ]
-app = Starlette(routes=routes)
+app = Starlette(routes=routes, middleware=[Middleware(Guard)])  # 공개 모드(ROBOPICK_PUBLIC=1)일 때만 동작, 규칙은 webapi/guard.py
 if (settings.web_dist / "assets").exists():
     app.mount("/assets", StaticFiles(directory=settings.web_dist / "assets"), name="assets")
 app.add_route("/{path:path}", spa)
