@@ -56,7 +56,7 @@ def test_header_code_works_for_scripts(client):
 
 def test_public_info_is_open_and_reports_auth(client):
     r = client.get("/api/public").json()
-    assert r["public"] is True and r["authed"] is False and "AI가 만든 답" in r["notice"]
+    assert r["public"] is True and r["authed"] is False and "notice" not in r
     login(client)
     assert client.get("/api/public").json()["authed"] is True
 

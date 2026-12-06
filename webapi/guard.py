@@ -151,8 +151,7 @@ class Guard:
         return bool(got) and hmac.compare_digest(got.value, token(_code()))
 
     def _public(self, headers: dict[bytes, bytes]) -> tuple[int, list, bytes]:
-        body = json.dumps({"public": True, "authed": bool(_code()) and self._authed(headers),
-                           "notice": "AI가 만든 답입니다. 근거표에 없는 것은 확인되지 않았습니다. 대화 내용은 기록됩니다."},
+        body = json.dumps({"public": True, "authed": bool(_code()) and self._authed(headers)},
                           ensure_ascii=False).encode("utf-8")
         return 200, [(b"content-type", b"application/json; charset=utf-8"), (b"content-length", str(len(body)).encode())], body
 

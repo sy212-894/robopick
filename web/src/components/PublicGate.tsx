@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
 // 공개 모드(서버의 ROBOPICK_PUBLIC=1)일 때만 동작한다. 꺼져 있으면 아무것도 보이지 않고 화면이 그대로 열린다.
-// 공개 모드에서는 접속 코드를 입력해야 화면이 열리고, 위쪽에 AI 고지 한 줄이 계속 보인다.
-type Pub = { public: boolean; authed?: boolean; notice?: string }
+// 공개 모드에서는 접속 코드를 입력해야 화면이 열린다.
+type Pub = { public: boolean; authed?: boolean }
 
 export default function PublicGate({ children }: { children: ReactNode }) {
   const [pub, setPub] = useState<Pub | null>(null)
@@ -62,10 +62,5 @@ export default function PublicGate({ children }: { children: ReactNode }) {
       </main>
     )
   }
-  return (
-    <>
-      <div role="note" className="bg-warn-soft px-4 py-1.5 text-center text-[13px] text-warn-ink">{pub.notice}</div>
-      {children}
-    </>
-  )
+  return <>{children}</>
 }

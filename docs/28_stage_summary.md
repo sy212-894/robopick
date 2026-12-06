@@ -14,7 +14,7 @@
 | 7 | 실험 기억 | 완료 | [27_memory](27_memory.md) |
 | 8 | 멀티 에이전트 | 완료 | specs/08_multi_agent/plan.md |
 | 9 | 비교와 통합 점검 | 완료 (웹 화면 시연 확인은 사용자 몫) | specs/09_compare/comparison.md |
-| 10 | 배포와 마무리 | 전 | - |
+| 10 | 배포와 마무리 | 진행 중 | - |
 
 ## 0단계 설계도 (12/5)
 - 한 일: 프로젝트 헌법 3문서(mission, tech-stack, roadmap)와 작업마다 requirements, plan, validation을 쓰는 방식을 정했다 (F3). 첫 기능 명세와 판정 규칙을 만들었다

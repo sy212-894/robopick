@@ -4,7 +4,7 @@
 개발 중 화면은 web/에서 npm run dev (http://localhost:5173, /api는 이 서버로 넘어옴)
 
 API
-  GET  /api/public                 공개 모드 여부, 접속 코드를 입력했는지, AI 고지 문구 (공개 모드에서만 의미가 있다)
+  GET  /api/public                 공개 모드 여부, 접속 코드를 입력했는지 (공개 모드에서만 의미가 있다)
   POST /api/login                  {code} → 공개 모드의 접속 코드 확인 후 쿠키 설정
   GET  /api/health                 Dify(키 확인 포함)·도구 서버 연결 상태
   GET  /api/support                지원 범위 (첫 화면의 표, 접수 점검과 같은 파일)
