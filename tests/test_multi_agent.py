@@ -196,3 +196,27 @@ def test_bridge_refuses_when_estimate_exceeds_cap(ev, tmp_path, monkeypatch):
     data["comments"] = [_comment("ragas_eval baseline 3문항 상한 0.05달러")]
     with pytest.raises(ValueError, match="상한"):
         AB.record_ragas(data, PC, "baseline", 3, 0.05)
+
+
+# --- 8-3: 보호 파일 지문, 직원 구성 ---
+def test_guard_detects_change_and_readonly(tmp_path):
+    from paperclip import guard as G
+    f = tmp_path / "rules.md"
+    f.write_text("원문", encoding="utf-8")
+    rec = G.current(tmp_path, ["rules.md"])
+    assert G.changed(rec, tmp_path) == []
+    G.set_readonly(tmp_path, ["rules.md"])
+    with pytest.raises(PermissionError):
+        f.write_text("고침", encoding="utf-8")
+    G.set_readonly(tmp_path, ["rules.md"], readonly=False)
+    f.write_text("고침", encoding="utf-8")
+    assert G.changed(rec, tmp_path) == ["rules.md"]
+
+
+def test_reviewer_model_differs_from_makers_and_budgets_fit():
+    from paperclip import setup_employees as SE
+    m = {r: s["model"] for r, s in SE.EMPLOYEES.items()}
+    assert m["reviewer"] not in {m["analyst"], m["orchestrator"]}
+    assert set(SE.EMPLOYEES) == set(EMP.load()["roles"])
+    assert all("log_event" not in SE.profile_yaml(r, EMP.load()) for r in SE.EMPLOYEES)
+    assert "mcp_servers" not in SE.profile_yaml("orchestrator", EMP.load())

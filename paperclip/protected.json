@@ -1,0 +1,6 @@
+{
+ "specs/01_baseline/judgement_rules.md": "9952d950e9c5a814b08d84e08f18f6eda465e2be2d69024beff19abd593f008c",
+ "eval/questions.jsonl": "cd7649354906a06ac53f8690e893030b9a0a1a631fcc67a513a9c0d465d7e906",
+ "results/evidence.json": "d06a14bba7ec83d440e281fdb3810c24b507859177678510cb6ad15102771543",
+ "curation_tools/employees.json": "77145e015a678fbcb4ce1a7074c26b71e1ed49db07cc034b1461523cf5076bc2"
+}
