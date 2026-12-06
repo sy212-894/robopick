@@ -10,12 +10,40 @@ from __future__ import annotations
 import argparse
 import functools
 import inspect
+import json
+import urllib.request
 from typing import Callable
 
 from mcp.server.fastmcp import FastMCP
 
 from curation_tools import employees as EMP
 from curation_tools import server as SRV
+
+
+PC_API = "http://127.0.0.1:3100/api"
+PC_COMPANY = "a33e9891-7fea-474d-b790-36ace15e6803"
+
+
+def _issues() -> list[dict]:
+    with urllib.request.urlopen(f"{PC_API}/companies/{PC_COMPANY}/issues", timeout=10) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def request_session(sid: str, issues: Callable[[], list[dict]] = _issues) -> str:
+    """하위 티켓(PC-ROB-13)의 대화 ID를 요청 티켓(PC-ROB-10)으로 바꾼다.
+    직원 모델이 지시문의 session_id를 무시하고 자기 티켓 번호를 쓰는 일이 실제로 있었다(8-5).
+    한 요청의 승인 기록이 하나의 대화 ID에 묶여 있으므로 지시문이 아닌 코드로 맞춘다.
+    조회가 안 되면 받은 값을 그대로 쓴다."""
+    ident = sid[3:]
+    try:
+        rows = issues()
+        by_id = {r["id"]: r for r in rows}
+        cur = next(r for r in rows if r["identifier"] == ident)
+        while cur.get("parentId") and cur["parentId"] in by_id:
+            cur = by_id[cur["parentId"]]
+        return "PC-" + cur["identifier"]
+    except Exception:
+        return sid
 
 
 def _with_ticket_session(name: str, fn: Callable, pattern) -> Callable:
@@ -27,6 +55,7 @@ def _with_ticket_session(name: str, fn: Callable, pattern) -> Callable:
         sid = kwargs.get("session_id")
         if not sid or not pattern.match(sid):
             raise ValueError(f"{name}: session_id에 티켓 번호를 넣어야 한다 (예: PC-ROB-12)")
+        kwargs["session_id"] = request_session(sid)
         return fn(*args, **kwargs)
 
     return wrapper

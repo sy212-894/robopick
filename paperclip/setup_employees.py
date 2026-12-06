@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import os
 import subprocess
 import urllib.request
@@ -70,7 +71,12 @@ def make_profile(role: str, cfg: dict) -> Path:
     return d
 
 
-def link_skills(home: Path) -> list[str]:
+# 총괄(CEO 역할)에는 Paperclip이 스킬을 하나 더 붙인다. 오류 메시지가 알려 준 대상 경로 (버전 폴더가 바뀌면 다시 확인)
+PAPERCLIP_SKILLS = "C:/paperclip/home/instances/default/skills/a33e9891-7fea-474d-b790-36ace15e6803/__versions__"
+EXTRA_SKILLS = {"orchestrator": {"paperclip-board": "C:/paperclip/home/instances/default/skills/a33e9891-7fea-474d-b790-36ace15e6803/__versions__/8b22e41f-1801-4440-b6f1-adec5a61f18c/4304d1e3-d0bb-4a0d-848b-d43b1212f54e"}}
+
+
+def link_skills(home: Path, role: str = "") -> list[str]:
     """Paperclip은 직원 폴더에 스킬 바로가기를 만드는데, Windows에서 심볼릭 링크는 권한 오류(EPERM)가 난다.
     12주차 기본 폴더(~/.hermes/skills)가 쓰는 정션(권한 불필요)을 같은 대상으로 미리 만들어 두면 Paperclip이 건너뛴다."""
     src = Path.home() / ".hermes" / "skills"
@@ -87,6 +93,19 @@ def link_skills(home: Path) -> list[str]:
         subprocess.run(["powershell", "-NoProfile", "-Command",
                         f"New-Item -ItemType Junction -Path '{dst}' -Target '{target}' | Out-Null"], check=True)
         out.append(link.name)
+    # Paperclip이 회사 스킬(기본 4개 이상)을 모든 직원에게 동기화하므로 전부 미리 정션으로 만든다
+    base = Path(PAPERCLIP_SKILLS)
+    extra = dict(EXTRA_SKILLS.get(role, {}))
+    for skill_md in sorted(base.glob("*/*/SKILL.md")):
+        m = re.search(r"^name:\s*(\S+)", skill_md.read_text(encoding="utf-8"), re.M)
+        if m:
+            extra.setdefault(m.group(1), skill_md.parent.as_posix())
+    for name, target in extra.items():
+        dst = home / "skills" / name
+        if not os.path.lexists(dst):
+            subprocess.run(["powershell", "-NoProfile", "-Command",
+                            f"New-Item -ItemType Junction -Path '{dst}' -Target '{target}' | Out-Null"], check=True)
+            out.append(name)
     return out
 
 
@@ -122,7 +141,7 @@ def main() -> None:
         return
     for role, spec in EMPLOYEES.items():
         home = make_profile(role, cfg)
-        print("스킬 정션", role, link_skills(home))
+        print("스킬 정션", role, link_skills(home, role))
         md = (ROOT / "instructions" / f"{role}.md").read_text(encoding="utf-8")
         body = {"name": spec["name"], "role": spec["role"], "title": spec["title"], "icon": spec["icon"], "reportsTo": None,
                 "capabilities": spec["capabilities"], "adapterType": "hermes_local", "adapterConfig": adapter_config(role, home),
@@ -137,7 +156,7 @@ def main() -> None:
         api("PATCH", f"/agents/{aid}", {"adapterConfig": adapter_config(role, home)})
         print("적용", role, aid)
     import shutil
-    for f in ("paperclip_api_utf8.py", "pc_submit.py"):
+    for f in ("paperclip_api_utf8.py", "pc_submit.py", "pc_ticket.py"):
         shutil.copy(ROOT / "tools" / f, Path(CWD) / "out" / f)
     (ROOT / "agent_ids.json").write_text(json.dumps(AGENT_IDS, indent=1), encoding="utf-8")
 

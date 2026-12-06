@@ -220,3 +220,16 @@ def test_reviewer_model_differs_from_makers_and_budgets_fit():
     assert set(SE.EMPLOYEES) == set(EMP.load()["roles"])
     assert all("log_event" not in SE.profile_yaml(r, EMP.load()) for r in SE.EMPLOYEES)
     assert "mcp_servers" not in SE.profile_yaml("orchestrator", EMP.load())
+
+
+def test_child_ticket_session_maps_to_request_ticket():
+    from curation_tools.employee_server import request_session
+    rows = [{"id": "a", "identifier": "ROB-10", "parentId": None},
+            {"id": "b", "identifier": "ROB-13", "parentId": "a"}]
+    assert request_session("PC-ROB-13", lambda: rows) == "PC-ROB-10"
+    assert request_session("PC-ROB-10", lambda: rows) == "PC-ROB-10"
+    assert request_session("PC-ROB-99", lambda: rows) == "PC-ROB-99"  # 없는 티켓은 그대로
+
+    def boom():
+        raise OSError("down")
+    assert request_session("PC-ROB-13", boom) == "PC-ROB-13"  # 조회 실패도 그대로
