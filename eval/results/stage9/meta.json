@@ -1,0 +1,18 @@
+{
+ "run": "stage9",
+ "started_at": "2026-12-06T19:53:37",
+ "flow": {
+  "published_sha256": "1d8bb9b9fc57a212324aaf3487b9328d09d0e3da84c0e690db368634ecba361d",
+  "differences_from_repo": [],
+  "flow_file_commit": "d32f3b2",
+  "models": {
+   "최종 보고 (Gemma)": "google/gemma-4-26b-a4b-it",
+   "에이전트 (Gemma)": "google/gemma-4-26b-a4b-it",
+   "질문 영어 변환": "google/gemma-4-26b-a4b-it",
+   "예비 에이전트 (Qwen)": "qwen/qwen3.6-35b-a3b"
+  }
+ },
+ "questions_file": "questions.jsonl",
+ "questions_commit": "36ce5ac",
+ "cost_note": "LLM 사용량만. 임베딩과 리랭커 비용은 미집계"
+}
