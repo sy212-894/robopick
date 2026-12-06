@@ -6,9 +6,11 @@ import Datasets from './pages/Datasets'
 import Dataset from './pages/Dataset'
 import Format from './pages/Format'
 import Runs from './pages/Runs'
+import PublicGate from './components/PublicGate'
 
 export default function App() {
   return (
+    <PublicGate>
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
@@ -23,5 +25,6 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
+    </PublicGate>
   )
 }
