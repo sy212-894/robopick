@@ -15,6 +15,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import re
+import subprocess
 import time
 import uuid
 from pathlib import Path
@@ -24,12 +25,14 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 
 from curation_tools import analyze as A
+from curation_tools import employees as EMP
 from curation_tools import check_report as C
 from curation_tools import evidence as E
 from curation_tools import intake as I
 from curation_tools import judge as J
 from curation_tools import kit as K
 from curation_tools import plans as P
+from curation_tools import ragas_cost as RC
 from curation_tools import research as RS
 from curation_tools import review as R
 from curation_tools import select_demos as S
@@ -48,6 +51,9 @@ EVENTS_PATH = Path("C:/curation-data/logs/events.jsonl")
 RUN_ID_RE = re.compile(r"^R-[0-9A-Za-z_-]{1,60}$")
 SESSION_ID_RE = re.compile(r"^[0-9A-Za-z_-]{1,80}$")
 MAX_DETAIL = 2000
+REPO = Path(__file__).resolve().parent.parent
+RAGAS_PY = Path("C:/miniconda3/envs/ragas-eval/python.exe")
+RUN_NAME_RE = re.compile(r"^[0-9A-Za-z_-]{1,40}$")
 # 사람이 개수를 확정하면 Dify의 기록 노드가 log_event(stage="approval", event="approved")에 이 말을 남긴다
 CONFIRM_RE = re.compile(r"개수 확정\s*(\d+)\s*개")
 WEIGHTS_RE = re.compile(r"가중치\s*\[([^\]]*)\]")  # 같은 기록에 남긴 확정 가중치. 없으면 기본값
@@ -405,13 +411,24 @@ def _confirmed_weights(detail: str) -> tuple[int, ...] | None:
         return None
 
 
+def _human_marks(session_id: str | None, events: list[dict]) -> list[dict]:
+    """사람 승인 기록. 직원(PC-티켓) 대화에서는 승인 다리(approval_bridge)가 쓴 기록만 인정한다.
+    log_event로 쓴 글은 직원이 만들 수 있어 인정하지 않는다. Dify와 웹 대화는 지금처럼 log_event 기록을 쓴다."""
+    marks = [e for e in events if e.get("event") == "agent_log" and e.get("stage") == "approval"]
+    if EMP.is_employee_session(session_id):
+        marks = [e for e in marks if e.get("tool") == "approval_bridge"]
+    return marks
+
+
 def _require_not_stopped(session_id: str | None, tool: str, run_id: str | None) -> None:
     """사용자가 중지한 뒤 새 확정이 없으면 선별과 키트를 시작하지 않는다. Dify의 중지가 실패해도 막는 두 번째 층."""
     stopped = False
-    for e in (_events(session_id) if session_id else []):
+    rows = _events(session_id) if session_id else []
+    approvals = _human_marks(session_id, rows)
+    for e in rows:
         if e.get("tool") == "web" and e.get("event") == "stopped":
             stopped = True
-        elif e.get("event") == "agent_log" and e.get("stage") == "approval" and e.get("agent_event") == "approved":
+        elif e in approvals and e.get("agent_event") == "approved":
             stopped = False
     if not stopped:
         return
@@ -425,8 +442,8 @@ def _require_confirmation(session_id: str | None, analysis_run_id: str, budget: 
     """이 대화에서 사람이 이 분석에 대해 마지막으로 남긴 답이 "이 개수·가중치로 확정"일 때만 통과한다 (C5).
     weights가 None이면 가중치는 보지 않는다 (전부 쓰는 경우)."""
     _require_not_stopped(session_id, "select_demos", analysis_run_id)
-    marks = [e for e in (_events(session_id) if session_id else [])
-             if e.get("event") == "agent_log" and e.get("stage") == "approval" and e.get("run_id") == analysis_run_id]
+    marks = [e for e in _human_marks(session_id, _events(session_id) if session_id else [])
+             if e.get("run_id") == analysis_run_id]
     last = marks[-1] if marks else None
     found = CONFIRM_RE.search(last.get("detail", "")) if last and last.get("agent_event") == "approved" else None
     agreed = _confirmed_weights(last.get("detail", "")) if found else None
@@ -616,6 +633,42 @@ def judge_results(file_name: str | None = None, session_id: str | None = None) -
 
 
 @mcp.tool()
+def ragas_eval(run: str, limit: int = 3, session_id: str | None = None) -> dict[str, Any]:
+    """저장한 답(eval/results/<run>/answers.jsonl)을 RAGAS 4지표로 채점한다. 판사 모델을 부르므로 돈이 든다.
+
+    run: 채점할 실행 이름 (예: baseline). limit: 채점할 문항 수 (1~60).
+    처음 부르면 채점하지 않고 예상 비용만 돌려준다 (status "cost_estimate"). 사람이 그 비용을 승인한 기록이 있을 때만 채점한다.
+    반환: 지표별 평균(faithfulness, answer_relevancy, context_precision, context_recall)과 실제 든 비용.
+    """
+    _check_session(session_id)
+    if not RUN_NAME_RE.match(run):
+        raise ValueError("run은 영문, 숫자, -, _ 40자 이내")
+
+    def work() -> dict:
+        est = RC.estimate(run, limit)
+        ok = [e for e in (_events(session_id) if session_id else [])
+              if e.get("tool") == "approval_bridge" and e.get("event") == "cost_approved" and e.get("kind") == "ragas"
+              and e.get("eval_run") == run and e.get("limit") == limit and est["estimated_usd"] <= e.get("max_usd", 0)]
+        if not ok:
+            write_event({"session_id": session_id, "tool": "ragas_eval", "event": "cost_estimate", **est})
+            return {"status": "cost_estimate", **est,
+                    "detail": "채점은 사람이 이 비용을 승인한 뒤에만 한다. 승인 이슈의 제안 댓글에 "
+                              f"'ragas_eval {run} {limit}문항 상한 N달러'를 적어 사람 승인을 받는다"}
+        proc = subprocess.run([str(RAGAS_PY), "-X", "utf8", "-m", "eval.score_ragas", "--run", run, "--limit", str(limit)],
+                              cwd=str(REPO), capture_output=True, text=True, encoding="utf-8", timeout=1200)
+        if proc.returncode != 0:
+            raise RuntimeError(f"채점 실패(코드 {proc.returncode}): {proc.stderr[-400:]}")
+        summary = json.loads((RC.RESULTS / run / f"summary_limit{limit}.json").read_text(encoding="utf-8"))
+        write_event({"session_id": session_id, "tool": "ragas_eval", "event": "scored", "eval_run": run,
+                     "cost_usd": summary.get("cost_usd_by_key_usage")})
+        return {"status": "ok", "eval_run": run, "questions": summary["questions"],
+                "cost_usd": summary.get("cost_usd_by_key_usage"),
+                "metrics": {m: v["mean"] for m, v in summary["metrics"].items()}}
+
+    return _traced("ragas_eval", {"run": run, "limit": limit}, session_id, work)
+
+
+@mcp.tool()
 def log_event(stage: str, event: str, detail: str = "", run_id: str | None = None,
               session_id: str | None = None) -> dict[str, Any]:
     """에이전트 실행 기록을 남긴다 (예: 검수 결과, 사람 승인/거부, 최종 보고).
@@ -626,6 +679,8 @@ def log_event(stage: str, event: str, detail: str = "", run_id: str | None = Non
     run_id: 관련 실행 ID (선택). session_id: 같은 대화의 호출을 묶는 ID (선택).
     """
     _check_session(session_id)
+    if EMP.is_employee_session(session_id):
+        raise ValueError("직원(PC-) 대화에서는 log_event를 쓸 수 없다. 사람 승인 기록은 승인 다리만 남긴다")
     if run_id is not None:
         _run_dir(run_id)
     if len(stage) > 50 or len(event) > 100:
