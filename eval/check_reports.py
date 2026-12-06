@@ -89,7 +89,7 @@ async def one(settings, query: str, budget: str | None) -> dict:
         return {"status": "no_card", "conversation_id": cid, "answer": answer, "to_card": before}
     chosen = budget or c["default_budget"] or "150"
     events = await collect(dify.approve_stream(base, key, c["form_token"], "select", c["workflow_run_id"], cid,
-                                               {"budget": chosen}))
+                                               {"budget": chosen, "weights": "1,1,1,1"}))  # 가중치 칸이 생긴 뒤 흐름은 이 칸이 없으면 400으로 거절한다 (웹 중계 서버도 같은 기본값을 넣는다)
     final = next((e for e in reversed(events) if e.get("event") == "final_message"), None)
     done = next((e for e in events if e.get("event") == "workflow_finished"), None)
     times = {"to_card": before, "after_approval": timing(events)}

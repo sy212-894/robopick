@@ -1,0 +1,11 @@
+{
+ "requests": 20,
+ "reports_checked": 20,
+ "numbers": 1553,
+ "unmatched": 0,
+ "unmatched_ratio": 0.0,
+ "numbers_over_10": 960,
+ "unmatched_ratio_over_10": 0.0,
+ "reports_with_unmatched": 0,
+ "not_checked": []
+}
