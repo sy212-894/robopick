@@ -12,3 +12,10 @@ foreach ($r in $roles.Keys) {
     Start-Process powershell -ArgumentList '-NoExit', '-Command', $cmd -WindowStyle Minimized
     Write-Host "$r 시작 ($($roles[$r]))"
 }
+
+# 깨우기 유실 복구 감시 (8-5 안정화). 이미 떠 있으면 중복 실행하지 않는다.
+if (-not (Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -like '*paperclip.watchdog*' })) {
+    $cmd = "`$Host.UI.RawUI.WindowTitle='Paperclip 감시'; Set-Location '$Repo'; `$env:PYTHONIOENCODING='utf-8'; conda run --no-capture-output -n curation python -m paperclip.watchdog --loop"
+    Start-Process powershell -ArgumentList '-NoExit', '-Command', $cmd -WindowStyle Minimized
+    Write-Host "감시 시작"
+}

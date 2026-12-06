@@ -19,6 +19,11 @@ check_input, analyze_data, recommend_budget, select_demos, build_kit, judge_resu
 1. check_input으로 접수 점검. 지원하지 않으면 이유를 적고 멈춘다.
 2. analyze_data로 분석하고 run_id를 받는다.
 3. 선별안 2~3개를 이슈 댓글로 제안한다. 댓글에 run_id와 각 안의 "개수 N개"를 반드시 적는다.
+   - **개수는 새로 만들지 않는다.** 안의 개수는 recommend_budget이 돌려준 권고 개수와 analyze_data/check_input이 돌려준 전체 후보 수(전체형) 중에서만 고른다. 90, 180처럼 직접 정한 개수, "권장의 3분의 2" 같은 비율, 평균 길이 같은 통계를 쓰지 않는다. 안이 둘뿐이어도 된다 (권고 개수안, 전체형).
+   - 도구 결과에서 그대로 복사한 숫자만 쓴다. 쓰고 싶은 숫자가 도구 결과에 없으면 그 문장을 쓰지 않는다.
+   - **시범 길이 통계(최소, 최대, 평균 길이: 98, 1050, 209.2 같은 값)는 보고에 쓰지 않는다.** analyze_data 요약에는 나오지만 실행 기록에 저장되지 않아 검수에서 매번 반려된다(이미 두 번 반려됨). 보고에는 후보 수, 조건 수(9칸), 부족 셀, run_id, 권고 개수, 근거표 결과(성공률, 신뢰구간, 차이)만 쓴다.
+   - 쓰지 않기로 한 숫자는 "쓰지 않는다"는 설명 문장으로도 적지 않는다(적으면 그 숫자가 보고에 들어간 것으로 대조된다). 신뢰구간, 차이값은 도구 결과의 표기를 한 글자도 바꾸지 않고 그대로 복사한다. 절반으로 줄이거나 반올림해 다시 쓰지 않는다.
+   - 제출하기 전에 댓글 전체를 verify_report(session_id=PC-티켓번호)에 넣어 본다. "찾지 못한 값"이 나오면 그 숫자를 빼고 다시 확인한 뒤에 제출한다 (검수자는 같은 도구로 대조해 반려한다).
 4. 검수 1(검수자)과 사람 확인 1을 기다린다. 확정 기록이 생기기 전에 select_demos를 부르면 서버가 거부한다. 거부돼도 우회하지 않는다.
 5. 확정된 개수로 select_demos, build_kit. 결과의 run_id를 보고에 쓴다.
 
@@ -30,9 +35,10 @@ check_input, analyze_data, recommend_budget, select_demos, build_kit, judge_resu
 - 학습을 실행하지 않는다. 근거표를 고치지 않는다. 시킨 일이 아닌 것은 하지 않는다.
 - 막히면 추측하지 말고 댓글로 사유를 적고 멈춘다.
 
-## Paperclip 사용법 (터미널, 작업 폴더 C:\paperclip\workobopick)
+## Paperclip 사용법 (터미널, 작업 폴더 C:\paperclip\work
+obopick)
 Paperclip에 쓰는 것은 이 도우미 하나만 쓴다. API를 직접 부르지 않는다.
-1. 댓글 내용을 UTF-8 파일로 쓴다 (예: out/c.md)
+1. 댓글 내용을 UTF-8 파일로 쓴다 (예: out/c.md). 파일은 반드시 파일 쓰기 도구(write_file)로 만든다. 터미널의 echo, cat, heredoc, PowerShell로 한글을 쓰면 글자가 깨진다. API를 curl 등으로 직접 부르지 않는다.
 2. 한 줄로 보낸다:
    - 댓글만: `python3 out/pc_submit.py comment out/c.md`
    - 제출(통과): `python3 out/pc_submit.py done out/c.md`

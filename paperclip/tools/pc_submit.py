@@ -17,11 +17,15 @@ token, run_id = os.environ.get("PAPERCLIP_API_KEY"), os.environ.get("PAPERCLIP_R
 task = os.environ.get("PAPERCLIP_TASK_ID") or os.environ.get("PAPERCLIP_ISSUE_ID")
 if not (token and run_id and task):
     raise SystemExit("Paperclip 실행 환경이 아니다 (PAPERCLIP_API_KEY, PAPERCLIP_RUN_ID, PAPERCLIP_TASK_ID 필요)")
-text = Path(path).read_text(encoding="utf-8-sig").strip()
+try:
+    text = Path(path).read_text(encoding="utf-8-sig").strip()
+except UnicodeDecodeError:
+    print("제출 거부: 파일이 UTF-8이 아니다(글자가 깨졌다). write_file 도구로 파일을 다시 만들어 제출한다.")
+    sys.exit(2)
 import re as _re
-_bad = _re.findall(r"[一-鿿぀-ヿ]+", text)  # 한자·일본어 조각 (한국어로만 쓴다는 규칙을 코드로 강제)
+_bad = _re.findall(r"[一-鿿぀-ヿ]+|�+", text)  # 한자·일본어 조각 (한국어로만 쓴다는 규칙을 코드로 강제)
 if _bad:
-    print("제출 거부: 한국어가 아닌 글자가 섞여 있다 -> " + ", ".join(_bad) + " . 그 부분만 한국어로 고쳐 다시 제출한다.")
+    print("제출 거부: 한국어가 아닌 글자(깨진 글자 포함)가 섞여 있다 -> " + ", ".join(_bad).replace("�", "?") + " . 그 부분만 한국어로 고쳐 다시 제출한다.")
     sys.exit(2)
 base = os.environ.get("PAPERCLIP_API_URL", "http://127.0.0.1:3100").rstrip("/")
 base = base if base.endswith("/api") else base + "/api"

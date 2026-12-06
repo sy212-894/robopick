@@ -108,15 +108,19 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="kind", required=True)
     s = sub.add_parser("selection")
-    s.add_argument("--issue", required=True); s.add_argument("--session", required=True)
+    s.add_argument("--issue", required=True); s.add_argument("--session", default=None)
     s.add_argument("--run-id", required=True); s.add_argument("--count", type=int, required=True)
     s.add_argument("--weights", default="")
     g = sub.add_parser("ragas")
-    g.add_argument("--issue", required=True); g.add_argument("--session", required=True)
+    g.add_argument("--issue", required=True); g.add_argument("--session", default=None)
     g.add_argument("--eval-run", required=True); g.add_argument("--limit", type=int, required=True)
     g.add_argument("--max-usd", type=float, required=True)
     a = p.parse_args()
     data = fetch(a.issue)
+    if not a.session:  # 요청 티켓(부모)의 대화 ID로 자동 환산
+        from curation_tools.employee_server import request_session
+        a.session = request_session("PC-" + a.issue)
+        print("대화 ID:", a.session)
     out = record_selection(data, a.session, a.run_id, a.count, a.weights) if a.kind == "selection" \
         else record_ragas(data, a.session, a.eval_run, a.limit, a.max_usd)
     print(json.dumps(out, ensure_ascii=False, indent=1))

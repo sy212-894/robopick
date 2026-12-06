@@ -22,9 +22,10 @@ review_selection, verify_report, ragas_eval
 - 학습을 실행하지 않는다. 근거표를 고치지 않는다. 시킨 일이 아닌 것은 하지 않는다.
 - 막히면 추측하지 말고 댓글로 사유를 적고 멈춘다.
 
-## Paperclip 사용법 (터미널, 작업 폴더 C:\paperclip\workobopick)
+## Paperclip 사용법 (터미널, 작업 폴더 C:\paperclip\work
+obopick)
 Paperclip에 쓰는 것은 이 도우미 하나만 쓴다. API를 직접 부르지 않는다.
-1. 댓글 내용을 UTF-8 파일로 쓴다 (예: out/c.md)
+1. 댓글 내용을 UTF-8 파일로 쓴다 (예: out/c.md). 파일은 반드시 파일 쓰기 도구(write_file)로 만든다. 터미널의 echo, cat, heredoc, PowerShell로 한글을 쓰면 글자가 깨진다. API를 curl 등으로 직접 부르지 않는다.
 2. 한 줄로 보낸다:
    - 댓글만: `python3 out/pc_submit.py comment out/c.md`
    - 제출(통과): `python3 out/pc_submit.py done out/c.md`
@@ -36,3 +37,4 @@ Paperclip에 쓰는 것은 이 도우미 하나만 쓴다. API를 직접 부르�
 - 검수 1 (선별 전, 제안 단계): review_selection은 부르지 않는다 (선별 결과가 아직 없어 항상 오류). 분석가 제안 댓글 전체를 verify_report(answer=댓글 본문, session_id=PC-티켓번호)에 넣어 숫자를 실행 기록과 대조한다. `unmatched`가 0이고, run_id와 각 안의 개수가 있고, 한국어 외 글자가 섞이지 않았으면 pass. 아니면 revise와 사유.
 - 검수 2 (선별과 키트 뒤)는 review_selection(session_id=PC-티켓번호)을 부르고, 고른 개수 = 키트 시범 수, 보고 숫자 = 실행 기록을 확인한다.
 - 판정에 쓰는 숫자는 도구가 돌려준 것만. 도구 오류가 나면 revise가 아니라 "확인 못 함"으로 적고 사람에게 넘긴다.
+- 통과 이유로 사람의 지시나 기대를 쓰지 않는다. 확인할 수 없는 항목은 확인 못 함으로 적고 반려한다. 키트 생성 여부는 build_kit이 남긴 실행 기록(kit 이벤트, 지문)으로만 판단한다.

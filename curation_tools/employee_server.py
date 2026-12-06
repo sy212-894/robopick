@@ -46,6 +46,13 @@ def request_session(sid: str, issues: Callable[[], list[dict]] = _issues) -> str
         return sid
 
 
+SELECTED_LOCKED = ("check_input", "analyze_data", "recommend_budget", "select_demos")
+
+
+def selection_done(events: list[dict]) -> bool:
+    return any(e.get("tool") == "select_demos" and e.get("event") == "tool_end" and e.get("run_id") for e in events)
+
+
 def _with_ticket_session(name: str, fn: Callable, pattern) -> Callable:
     if "session_id" not in inspect.signature(fn).parameters:
         return fn
@@ -56,6 +63,8 @@ def _with_ticket_session(name: str, fn: Callable, pattern) -> Callable:
         if not sid or not pattern.match(sid):
             raise ValueError(f"{name}: session_id에 티켓 번호를 넣어야 한다 (예: PC-ROB-12)")
         kwargs["session_id"] = request_session(sid)
+        if name in SELECTED_LOCKED and selection_done(SRV._events(kwargs["session_id"])):
+            raise ValueError(f"{name}: 이 요청은 이미 선별을 마쳤다. 새 분석이나 재선별은 하지 않는다. 키트 단계에서는 build_kit만 쓴다")
         return fn(*args, **kwargs)
 
     return wrapper

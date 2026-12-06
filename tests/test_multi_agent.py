@@ -233,3 +233,38 @@ def test_child_ticket_session_maps_to_request_ticket():
     def boom():
         raise OSError("down")
     assert request_session("PC-ROB-13", boom) == "PC-ROB-13"  # 조회 실패도 그대로
+
+
+def test_after_selection_new_analysis_is_refused(monkeypatch):
+    from curation_tools import employee_server as ES
+    ev = [{"tool": "select_demos", "event": "tool_end", "run_id": "R-1-select-aaaa"}]
+    assert ES.selection_done(ev)
+    assert not ES.selection_done([{"tool": "select_demos", "event": "gate_refused", "run_id": "R-1"}])
+    assert not ES.selection_done([{"tool": "analyze_data", "event": "tool_end", "run_id": "R-1"}])
+    # 입구 감싸기: 선별 뒤 analyze_data는 ValueError
+    monkeypatch.setattr(ES, "request_session", lambda s: s)
+    monkeypatch.setattr(ES.SRV, "_events", lambda sid: ev)
+    import re
+    called = []
+    f = ES._with_ticket_session("analyze_data", lambda dataset="x", session_id=None: called.append(1), re.compile(r"PC-[A-Za-z0-9_-]+"))
+    import pytest
+    with pytest.raises(ValueError, match="이미 선별"):
+        f(dataset="can_mh", session_id="PC-ROB-10")
+    assert not called
+    g = ES._with_ticket_session("build_kit", lambda run_id=None, session_id=None: called.append(2), re.compile(r"PC-[A-Za-z0-9_-]+"))
+    g(session_id="PC-ROB-10")
+    assert called == [2]
+
+
+def test_watchdog_finds_agents_with_lost_wake():
+    from datetime import datetime, timezone, timedelta
+    from paperclip.watchdog import stalled_agents
+    old = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()
+    new = datetime.now(timezone.utc).isoformat()
+    issues = [{"assigneeAgentId": "rev", "status": "in_review"}, {"assigneeAgentId": "ana", "status": "in_progress"},
+              {"assigneeAgentId": "orc", "status": "blocked"}, {"assigneeAgentId": None, "status": "in_review"}]
+    runs = [{"agentId": "rev", "status": "succeeded", "finishedAt": old},
+            {"agentId": "ana", "status": "succeeded", "finishedAt": new}]
+    assert stalled_agents(issues, runs) == ["rev"]          # 검수자만: 오래 전 실행뿐
+    runs.append({"agentId": "rev", "status": "running", "startedAt": old})
+    assert stalled_agents(issues, runs) == []               # 실행 중이면 깨우지 않는다

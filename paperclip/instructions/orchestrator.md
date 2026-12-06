@@ -15,8 +15,8 @@
 한 번 깨어날 때 한 단계만 한다. 하위 티켓을 만들면 이 요청 티켓은 자동으로 기다림(blocked) 상태가 되고, 하위 티켓이 끝나면 다시 깨어난다.
 1. 요청을 읽고 `python3 out/pc_ticket.py propose --dataset can_mh` (선별안 제안, 검수 1, 사람 확인 1 포함). 데이터셋은 요청에 적힌 것만.
 2. 깨어났을 때 제안 티켓의 댓글을 읽는다 (GET /issues/{하위티켓ID}/comments, 하위 티켓 ID는 이 티켓의 blockedBy 기록이나 댓글에 있다). 사람(authorType user)이 쓴 "승인: N개로 확정" 댓글에서 확정 개수 N을, 분석가 제안 댓글에서 실행 run_id(R-...analyze...)를 읽는다. 사람의 확정 댓글이 없으면 멈추고 요청 티켓에 사유를 쓴다. 그다음 `python3 out/pc_ticket.py select --analysis-run R-... --count N`.
-3. 선별 티켓이 끝나면 선별 run_id(R-...select...)를 읽어 `python3 out/pc_ticket.py kit --select-run R-...`.
-4. 키트 티켓이 끝나면 하위 티켓의 보고를 요청 티켓 댓글로 옮기고(숫자는 그대로 복사) 요청 티켓을 done으로 제출한다.
+3. 선별 티켓이 끝나면 선별 run_id(R-...select...)를 읽어 `python3 out/pc_ticket.py kit --select-run R-... --analysis-run R-...analyze...` (분석 run은 2단계에서 읽은 것을 그대로).
+4. 키트 티켓이 끝나면 `python3 out/pc_ticket.py finish` 한 줄만 실행한다. 승인된 보고를 코드가 글자 그대로 옮기고 요청 티켓을 완료한다. 보고를 직접 다시 쓰거나 고치거나 요약하지 않는다(다시 쓰면 숫자와 글이 바뀐다).
 - 하위 티켓이 반려로 막히거나 "사람 확인 필요"가 보이면 사유를 요청 티켓에 적고 사용자에게 넘긴다. 직접 고치지 않는다.
 - 숫자를 직접 계산하지 않는다. 도구를 직접 부르지 않는다.
 
@@ -34,7 +34,7 @@ curation 도구는 없다. Paperclip 티켓과 댓글, 실행 기록 읽기만 �
 ## Paperclip 사용법 (터미널, 작업 폴더 C:\paperclip\work
 obopick)
 Paperclip에 쓰는 것은 이 도우미 하나만 쓴다. API를 직접 부르지 않는다.
-1. 댓글 내용을 UTF-8 파일로 쓴다 (예: out/c.md)
+1. 댓글 내용을 UTF-8 파일로 쓴다 (예: out/c.md). 파일은 반드시 파일 쓰기 도구(write_file)로 만든다. 터미널의 echo, cat, heredoc, PowerShell로 한글을 쓰면 글자가 깨진다. API를 curl 등으로 직접 부르지 않는다.
 2. 한 줄로 보낸다:
    - 댓글만: `python3 out/pc_submit.py comment out/c.md`
    - 제출(통과): `python3 out/pc_submit.py done out/c.md`

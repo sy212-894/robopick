@@ -20,9 +20,10 @@
 - 학습을 실행하지 않는다. 근거표를 고치지 않는다. 시킨 일이 아닌 것은 하지 않는다.
 - 막히면 추측하지 말고 댓글로 사유를 적고 멈춘다.
 
-## Paperclip 사용법 (터미널, 작업 폴더 C:\paperclip\workobopick)
+## Paperclip 사용법 (터미널, 작업 폴더 C:\paperclip\work
+obopick)
 Paperclip에 쓰는 것은 이 도우미 하나만 쓴다. API를 직접 부르지 않는다.
-1. 댓글 내용을 UTF-8 파일로 쓴다 (예: out/c.md)
+1. 댓글 내용을 UTF-8 파일로 쓴다 (예: out/c.md). 파일은 반드시 파일 쓰기 도구(write_file)로 만든다. 터미널의 echo, cat, heredoc, PowerShell로 한글을 쓰면 글자가 깨진다. API를 curl 등으로 직접 부르지 않는다.
 2. 한 줄로 보낸다:
    - 댓글만: `python3 out/pc_submit.py comment out/c.md`
    - 제출(통과): `python3 out/pc_submit.py done out/c.md`
