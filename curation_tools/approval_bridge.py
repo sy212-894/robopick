@@ -65,14 +65,16 @@ def approval_time(data: dict) -> str:
 
 
 def verify(data: dict, must_contain: list[str]) -> dict:
-    """승인이 '이 제안'에 대한 것인지 본다: must_contain이 모두 적힌 가장 늦은 제안 댓글이 승인보다 먼저여야 한다."""
+    """승인이 '이 제안'에 대한 것인지 본다: must_contain이 모두 적힌 직원(사람 아님)의 제안 댓글이 승인보다 먼저 올라와 있어야 한다.
+    승인 뒤에 올라온 댓글(검수 판정이 제안 문구를 인용하는 경우 등)은 제안으로 세지 않고, 승인을 만들어 주지도 못한다."""
     when = approval_time(data)
-    proposals = [c for c in data["comments"] if all(m in c.get("body", "") for m in must_contain)]
-    if not proposals:
+    matching = [c for c in data["comments"] if c.get("authorType") != "user" and all(m in c.get("body", "") for m in must_contain)]
+    if not matching:
         raise ValueError(f"승인 대상 제안 댓글이 없다 (다음이 모두 적힌 댓글 필요: {must_contain})")
-    last = max(proposals, key=lambda c: c["createdAt"])
-    if last["createdAt"] > when:
+    before = [c for c in matching if c["createdAt"] <= when]
+    if not before:
         raise ValueError("제안이 승인보다 나중에 올라왔다. 바뀐 제안을 다시 승인받아야 한다")
+    last = max(before, key=lambda c: c["createdAt"])
     return {"approved_at": when, "proposal_comment": last["id"], "issue": data["issue"].get("identifier")}
 
 

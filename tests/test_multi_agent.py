@@ -268,3 +268,22 @@ def test_watchdog_finds_agents_with_lost_wake():
     assert stalled_agents(issues, runs) == ["rev"]          # 검수자만: 오래 전 실행뿐
     runs.append({"agentId": "rev", "status": "running", "startedAt": old})
     assert stalled_agents(issues, runs) == []               # 실행 중이면 깨우지 않는다
+
+
+def test_human_approval_comment_repeating_proposal_is_not_a_proposal():
+    from curation_tools import approval_bridge as AB
+    data = {"issue": {"identifier": "ROB-1", "executionState": {"status": "completed", "lastDecisionOutcome": "approved", "completedStageIds": ["s"]},
+                      "executionPolicy": {"stages": [{"id": "s", "type": "approval"}]}},
+            "activity": [{"action": "issue.updated", "actorType": "user", "createdAt": "2026-01-01T00:00:10Z",
+                          "details": {"changes": {"executionState": {"to": {"lastDecisionOutcome": "approved", "status": "completed"}}}}}],
+            "comments": [{"id": "p", "authorType": "agent", "createdAt": "2026-01-01T00:00:05Z", "body": "ragas_eval baseline 52문항 상한 0.3달러"},
+                         {"id": "a", "authorType": "user", "createdAt": "2026-01-01T00:00:10Z", "body": "승인: ragas_eval baseline 52문항 상한 0.3달러"}]}
+    assert AB.verify(data, ["ragas_eval", "baseline", "52문항", "0.3달러"])["proposal_comment"] == "p"
+    # 승인 뒤의 인용 댓글은 제안을 바꾸지도 승인을 만들어 주지도 않는다
+    data["comments"].append({"id": "late", "authorType": "agent", "createdAt": "2026-01-01T00:00:20Z", "body": "판정: ragas_eval baseline 52문항 상한 0.3달러 확인"})
+    assert AB.verify(data, ["ragas_eval", "baseline", "52문항", "0.3달러"])["proposal_comment"] == "p"
+    # 승인 전 제안이 없고 승인 뒤 댓글만 있으면 거부
+    import pytest
+    data["comments"] = [c for c in data["comments"] if c["id"] != "p"]
+    with pytest.raises(ValueError, match="나중에"):
+        AB.verify(data, ["ragas_eval", "baseline", "52문항", "0.3달러"])
