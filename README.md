@@ -79,9 +79,7 @@ robomimic Can (여러 사람이 모은 시범 300개, 학습 후보 270개) 기�
 
 ## Dify 채팅플로우
 
-<img width="4427" height="1110" alt="dify_workflow_light_small" src="https://github.com/user-attachments/assets/57ea476e-0fd3-4d52-a6c8-e2bc3937e493" />
-
-- 노드 49개: LLM, 에이전트, 도구, 지식 검색, 분기, 코드, 사람 입력 노드로 구성 (위 캔버스 그림은 지난 실험 갈래를 더하기 전의 것)
+- 노드 49개: LLM, 에이전트, 도구, 지식 검색, 분기, 코드, 사람 입력 노드로 구성
 - 학습 결과 질문과 지난 실험 질문은 에이전트를 거치지 않고 따로 처리합니다.
 - 에이전트는 함수 호출 방식으로 `suggest_datasets`, `analyze_data`, `recommend_budget`을 골라 씁니다.
 - 선별안 확인은 Dify의 사람 입력 노드로 멈춰서 기다립니다. 확정 / 취소 두 갈래입니다.
