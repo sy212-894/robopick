@@ -133,6 +133,10 @@ export async function postPreview(body: { conversation_id: string; run_id: strin
   return j as Preview
 }
 
+// 지난 실험·점검 기록 (curation_tools/history.py). 서버가 gbrain에서 읽어 둔 사본을 돌려준다
+export type History = { dataset: string; label: string; status: 'ok' | 'none' | 'unavailable'; items: { date: string; title: string }[]; read_at: string | null }
+export const getHistory = (dataset: string) => getJSON<History>(`/api/history?dataset=${encodeURIComponent(dataset)}`)
+
 export type Intake = { supported: boolean; problems: { code: string; reason: string; alternative: string }[]; warnings: string[] }
 export const getSupport = () => getJSON<Support>('/api/support')
 // 진단만 하는 새 형식 (LIBERO, LeRobot)

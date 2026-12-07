@@ -691,6 +691,62 @@ workflow:
       targetHandle: target
       type: custom
       zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        iteration_id: null
+        loop_id: null
+        sourceType: if-else
+        targetType: tool
+      id: ask_result-history-hist
+      source: ask_result
+      sourceHandle: history
+      target: hist
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        iteration_id: null
+        loop_id: null
+        sourceType: tool
+        targetType: code
+      id: hist-source-hist_md
+      source: hist
+      sourceHandle: source
+      target: hist_md
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        iteration_id: null
+        loop_id: null
+        sourceType: code
+        targetType: answer
+      id: hist_md-source-ans_history
+      source: hist_md
+      sourceHandle: source
+      target: ans_history
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        iteration_id: null
+        loop_id: null
+        sourceType: tool
+        targetType: answer
+      id: hist-fail-branch-ans_toolfail_hist
+      source: hist
+      sourceHandle: fail-branch
+      target: ans_toolfail_hist
+      targetHandle: target
+      type: custom
+      zIndex: 0
     nodes:
     - data:
         context:
@@ -1668,8 +1724,19 @@ workflow:
             variable_selector:
             - classify
             - route
+        - case_id: history
+          id: history
+          logical_operator: and
+          conditions:
+          - comparison_operator: is
+            id: c_history
+            value: history
+            varType: string
+            variable_selector:
+            - classify
+            - route
         selected: false
-        title: 학습 결과 질문?
+        title: 학습 결과·지난 실험 질문?
         type: if-else
       height: 223
       id: ask_result
@@ -2673,8 +2740,13 @@ workflow:
           \n    if \"골라\" in q:\n        return {\"route\": \"other\"}\n    own =\
           \ r\"(?:^|\\s)(?:내|제|우리|방금|올린|업로드한)\\s*(?:가\\s*)?(?:방금\\s*)?(?:올린\\s*)?(?:학습\\\
           s*)?(?:결과|성공률|모델|정책)\"\n    asked = re.search(r\"학습\\s*결과|결과\\s*파일\", q)\
-          \ or re.search(own, q)\n    return {\"route\": \"result\" if asked else\
-          \ \"other\"}\n"
+          \ or re.search(own, q)\n    if asked:\n        return {\"route\": \"result\"\
+          }\n    # 우리가 남긴 실험 기록을 묻는 문장 (gbrain). 논문의 실험을 묻는 질문은 에이전트로 보낸다\n    past\
+          \ = r\"(?:지난|이전에|예전에|지금까지|그동안|해\\s*본|해\\s*봤던|했던|돌려\\s*본)\\s*(?:무슨\\s*|어떤\\\
+          s*)?(?:학습\\s*)?실험|실험\\s*(?:기록|이력)\"\n    named = r\"^\\s*(?:can|square|lift|transport|libero|lerobot|캔|스퀘어|리프트)\\\
+          s*(?:데이터)?\\s*(?:으로|로)\\s*(?:무슨|어떤)\\s*실험\"\n    if \"논문\" not in q and\
+          \ (re.search(past, q) or re.search(named, q, re.IGNORECASE)):\n        return\
+          \ {\"route\": \"history\"}\n    return {\"route\": \"other\"}\n"
         code_language: python3
         desc: ''
         outputs:
@@ -2949,6 +3021,115 @@ workflow:
       positionAbsolute:
         x: 3900
         y: 600
+      selected: false
+      sourcePosition: null
+      targetPosition: null
+      type: custom
+      width: 241
+      zIndex: 0
+    - data:
+        is_team_authorization: true
+        provider_id: curation-tools
+        provider_name: curation-tools
+        provider_type: mcp
+        retry_config:
+          enabled: true
+          max_retries: 2
+          retry_interval: 1000
+        selected: false
+        title: 지난 실험 조회 (past_experiments)
+        tool_configurations: {}
+        tool_label: past_experiments
+        tool_name: past_experiments
+        tool_node_version: '2'
+        tool_parameters:
+          query:
+            type: mixed
+            value: '{{#sys.query#}}'
+          session_id:
+            type: mixed
+            value: '{{#sys.conversation_id#}}'
+        type: tool
+        error_strategy: fail-branch
+      height: 119
+      id: hist
+      position:
+        x: 640
+        y: -520
+      positionAbsolute:
+        x: 640
+        y: -520
+      selected: false
+      sourcePosition: null
+      targetPosition: null
+      type: custom
+      width: 241
+      zIndex: 0
+    - data:
+        code: "def main(res: list) -> dict:\n    r = res[0] if res else {}\n    return\
+          \ {\"md\": r.get(\"md\") or \"지난 실험 기록을 읽지 못했습니다.\"}\n"
+        code_language: python3
+        outputs:
+          md:
+            children: null
+            type: string
+        selected: false
+        title: 지난 실험 정리
+        type: code
+        variables:
+        - value_selector:
+          - hist
+          - json
+          variable: res
+      height: 51
+      id: hist_md
+      position:
+        x: 940
+        y: -520
+      positionAbsolute:
+        x: 940
+        y: -520
+      selected: false
+      sourcePosition: null
+      targetPosition: null
+      type: custom
+      width: 241
+      zIndex: 0
+    - data:
+        answer: '{{#hist_md.md#}}'
+        selected: false
+        title: 답변 (지난 실험)
+        type: answer
+        variables: []
+      height: 101
+      id: ans_history
+      position:
+        x: 1240
+        y: -520
+      positionAbsolute:
+        x: 1240
+        y: -520
+      selected: false
+      sourcePosition: null
+      targetPosition: null
+      type: custom
+      width: 241
+      zIndex: 0
+    - data:
+        answer: 도구 서버에 연결할 수 없거나 도구가 실패해 지난 실험 기록을 읽지 못했습니다. 도구 서버(curation-tools)가
+          켜져 있는지 확인한 뒤 다시 요청해 주세요.
+        selected: false
+        title: '답변 (도구 실패: 지난 실험 조회)'
+        type: answer
+        variables: []
+      height: 149
+      id: ans_toolfail_hist
+      position:
+        x: 940
+        y: -680
+      positionAbsolute:
+        x: 940
+        y: -680
       selected: false
       sourcePosition: null
       targetPosition: null

@@ -40,7 +40,7 @@ from starlette.responses import FileResponse, JSONResponse, Response, StreamingR
 from starlette.routing import Route
 from starlette.staticfiles import StaticFiles
 
-from curation_tools import formats, intake, judge
+from curation_tools import formats, history, intake, judge
 from curation_tools import select_demos
 from webapi import data, dify
 from webapi.guard import Guard
@@ -342,6 +342,12 @@ async def support(request: Request) -> JSONResponse:
     return JSONResponse(intake.support())
 
 
+async def past_experiments(request: Request) -> JSONResponse:
+    """개수 확인 카드에 보여 줄 지난 실험·점검 기록 (gbrain에서 읽어 둔 사본)."""
+    dataset = request.query_params.get("dataset", "")
+    return JSONResponse(await run_in_threadpool(history.history, dataset))
+
+
 async def format_list(request: Request) -> JSONResponse:
     return JSONResponse({"sources": await run_in_threadpool(formats.listing, settings.raw_root)})
 
@@ -371,6 +377,7 @@ routes = [
     Route("/api/public", public),
     Route("/api/health", health),
     Route("/api/support", support),
+    Route("/api/history", past_experiments),
     Route("/api/formats", format_list),
     Route("/api/formats/{id}", format_detail),
     Route("/api/chat", chat, methods=["POST"]),

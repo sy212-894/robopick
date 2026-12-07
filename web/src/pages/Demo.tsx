@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import Markdown from '../components/Markdown'
 import ToolCards from '../components/ToolCards'
 import SupportRange from '../components/SupportRange'
-import { getDoc, postPreview, postStop, type Intake } from '../lib/api'
+import { getDoc, getHistory, postPreview, postStop, type History, type Intake } from '../lib/api'
 import { toolInput, toolResult, type Call } from '../lib/tools'
 import ResultUpload from '../components/ResultUpload'
 import { streamSSE, type DifyEvent } from '../lib/sse'
@@ -54,6 +54,7 @@ const PRESETS = [
   { label: 'Can 골라줘 (추천 개수)', q: 'can 데이터로 학습할 시범 골라줘' },
   { label: 'Can 100개', q: 'can 데이터로 학습할 시범 100개 골라줘' },
   { label: 'Square 골라줘', q: 'square 데이터로 학습할 시범 골라줘' },
+  { label: 'Can 지난 실험', q: 'can으로 지난 실험 뭐 했어?' },
   { label: '데이터 추천받기', q: '캔을 집어서 통에 옮기는 걸 로봇에게 학습시키고 싶어. 어떤 데이터가 좋아?' },
   { label: '필터 키는 어떻게 써?', q: 'robomimic 필터 키는 어떻게 써?' },
 ]
@@ -741,6 +742,7 @@ function Confirm({ diag, form, sid, onDecide }: {
           <Markdown text={diag.methods_md} />
         </div>
       )}
+      {diag?.dataset && <PastExperiments dataset={diag.dataset} />}
       <form
         className="mt-5 flex flex-wrap items-end gap-3"
         onSubmit={(e) => {
@@ -782,6 +784,39 @@ function Confirm({ diag, form, sid, onDecide }: {
         고르면 바로 선별·검수하고 학습 키트를 만듭니다. 학습은 하지 않으며 GPU를 쓰지 않습니다. 개수는 10부터 선별 후보 수까지이며, 후보 수를 그대로 넣으면 선별하지 않습니다.
       </p>
     </section>
+  )
+}
+
+// 이 데이터로 남긴 실험·점검 기록. 개수를 정하는 데 참고만 하고, 추천 개수와 수치에는 쓰지 않는다
+function PastExperiments({ dataset }: { dataset: string }) {
+  const [h, setH] = useState<History | null>(null)
+  useEffect(() => {
+    let on = true
+    getHistory(dataset)
+      .then((x) => on && setH(x))
+      .catch(() => on && setH(null))
+    return () => {
+      on = false
+    }
+  }, [dataset])
+  if (!h || h.status === 'unavailable') return null
+  if (h.status === 'none')
+    return <p className="mt-4 mb-0 rounded-md border border-line px-3.5 py-3 text-[13px] text-[#475060]">이 데이터로 남긴 실험 기록이 없습니다. 학습 키트의 비교 노트북으로 직접 확인할 수 있습니다.</p>
+  return (
+    <details className="mt-4 rounded-md border border-line px-3.5 py-3">
+      <summary className="cursor-pointer text-[15px] font-semibold">
+        RoboPick이 이 데이터로 남긴 실험·점검 기록 {h.items.length}건 (gbrain)
+      </summary>
+      <ul className="mt-2 mb-0 flex max-h-56 list-none flex-col gap-1 overflow-auto p-0 text-[13px] text-ink">
+        {h.items.map((x) => (
+          <li key={x.title} className="flex gap-3">
+            <span className="flex-none text-sub tabular-nums">{x.date}</span>
+            <span>{x.title}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 mb-0 text-[13px] text-sub">기록이 있다는 뜻이며, 선별 효과가 확인됐다는 뜻은 아닙니다.</p>
+    </details>
   )
 }
 
