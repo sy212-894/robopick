@@ -343,7 +343,7 @@ async def support(request: Request) -> JSONResponse:
 
 
 async def past_experiments(request: Request) -> JSONResponse:
-    """개수 확인 카드에 보여 줄 지난 실험·점검 기록 (gbrain에서 읽어 둔 사본)."""
+    """개수 확인 카드에 보여 줄 개수별 학습 결과 (수치는 근거표, 날짜는 gbrain 사본)."""
     dataset = request.query_params.get("dataset", "")
     return JSONResponse(await run_in_threadpool(history.history, dataset))
 

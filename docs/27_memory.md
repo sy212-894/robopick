@@ -39,11 +39,10 @@
 - Lift의 "근거 없음"은 B2 판정 반영(6-3) 전이기 때문이다. 6-3 뒤에는 gbrain 이력을 더한 다음 사본을 새로 만든다
 
 ## 7-3 웹 연결 (2026-12-07)
-- 개수 확인 카드에 "실험·점검 기록" 칸, 입력창에 지난 실험 질문 갈래(`past_experiments`, LLM 없음). 코드는 [curation_tools/history.py](../curation_tools/history.py)
-- 둘 다 gbrain에서 읽어 둔 사본만 본다. 실험을 더한 뒤에는 `python -m curation_tools.research --refresh`로 사본을 새로 만든다
-- 기록의 이름은 `history.TITLES`에 적는다. 새 문서 번호는 여기에 한 줄 더한다
-- 보여 주는 것은 개발하며 남긴 기록이다. 앱 사용자의 결과는 모으지 않는다
-- 확인: 흐름 노드 49개 게시, 저장된 평가 질문 110개의 갈래는 변하지 않음, 웹 중계 서버로 7개 질문을 보내 갈래 확인
+- 개수 확인 카드의 "개수별 학습 결과" 칸과 지난 실험 질문 갈래(`past_experiments`, LLM 없음). 코드는 [curation_tools/history.py](../curation_tools/history.py)
+- 처음에는 gbrain의 실험·점검 이름과 날짜를 나열했으나 작업 일지처럼 보여, 근거표의 개수별 성공률로 바꿨다
+- gbrain에서는 실험 날짜만 가져온다 (읽어 둔 사본). 논문 페이지는 gbrain에 없다
+- 근거표에 행을 더하면 `history.PAGE_OF`에 gbrain 페이지를 적고 `python -m curation_tools.research --refresh`로 사본을 새로 만든다
 
 ## 새 실행을 올렸을 때
 ```
