@@ -223,3 +223,15 @@ def test_quick_and_confirm_results_are_shown_without_a_verdict_on_the_drop():
 def test_task_name_with_a_selection_request_names_the_dataset(query, expected):
     note = run("ctx", chunks=[], chunks2=[], query=query)["data_note"]
     assert (f'analyze_data(dataset="{expected}")' in note) if expected else note == "요청 문장에 데이터 이름이 없다"
+
+
+@pytest.mark.parametrize("q", ["Can으로 지난 실험 뭐 했어?", "can으로 지난 실험 뭐 했어?", "Transport 데이터로 해 본 실험 있어?",
+                               "캔 실험 기록 보여줘", "Square 실험 이력 알려줘", "Lift로 무슨 실험 했어?", "지금까지 실험 뭐 했어?"])
+def test_past_experiment_questions_go_to_history(q):
+    assert run("classify", query=q)["route"] == "history"
+
+
+@pytest.mark.parametrize("q", ["Demo-SCORE는 어떤 실험을 했어?", "SIEVE 논문의 이전 실험 기록은?", "Square 데이터로 실험해보게 150개 골라줘",
+                               "robomimic에서 Can 실험 조건은 뭐야?", "Can 데이터로 학습할 시범 골라줘"])
+def test_paper_and_selection_requests_do_not_go_to_history(q):
+    assert run("classify", query=q)["route"] == "other"
