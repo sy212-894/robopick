@@ -260,7 +260,7 @@ def research_evidence(dataset: str, session_id: str | None = None) -> dict[str, 
 def past_experiments(query: str, session_id: str | None = None) -> dict[str, Any]:
     """"지난 실험 뭐 했어?" 같은 질문의 답(md). query: 사용자가 쓴 문장 그대로 (데이터 이름을 여기서 찾는다).
 
-    gbrain에서 읽어 둔 사본의 실험·점검 이름과 날짜, 근거표의 추천 개수만 담는다. 성공률은 담지 않는다.
+    근거표의 개수별 성공률과 추천 개수, gbrain 사본의 실험 날짜를 담는다. 학습 결과가 없는 점검 작업은 담지 않는다.
     """
     _check_session(session_id)
     return _traced("past_experiments", {"query": query}, session_id, lambda: {"md": HS.answer_md(query)})

@@ -799,23 +799,41 @@ function PastExperiments({ dataset }: { dataset: string }) {
       on = false
     }
   }, [dataset])
-  if (!h || h.status === 'unavailable') return null
+  if (!h) return null
   if (h.status === 'none')
-    return <p className="mt-4 mb-0 rounded-md border border-line px-3.5 py-3 text-[13px] text-[#475060]">이 데이터로 남긴 실험 기록이 없습니다. 학습 키트의 비교 노트북으로 직접 확인할 수 있습니다.</p>
+    return <p className="mt-4 mb-0 rounded-md border border-line px-3.5 py-3 text-[13px] text-[#475060]">이 데이터로 학습한 실험이 없습니다. 학습 키트의 비교 노트북으로 직접 확인할 수 있습니다.</p>
+  const pct = (v: number | null) => (v === null ? '-' : `${(v * 100).toFixed(1)}%`)
   return (
     <details className="mt-4 rounded-md border border-line px-3.5 py-3">
-      <summary className="cursor-pointer text-[15px] font-semibold">
-        RoboPick이 이 데이터로 남긴 실험·점검 기록 {h.items.length}건 (gbrain)
-      </summary>
-      <ul className="mt-2 mb-0 flex max-h-56 list-none flex-col gap-1 overflow-auto p-0 text-[13px] text-ink">
-        {h.items.map((x) => (
-          <li key={x.title} className="flex gap-3">
-            <span className="flex-none text-sub tabular-nums">{x.date}</span>
-            <span>{x.title}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2 mb-0 text-[13px] text-sub">기록이 있다는 뜻이며, 선별 효과가 확인됐다는 뜻은 아닙니다.</p>
+      <summary className="cursor-pointer text-[15px] font-semibold">이 데이터의 개수별 학습 결과 {h.rows.length}건</summary>
+      <div className="mt-2 overflow-x-auto">
+        <table className="w-full border-collapse text-left text-[13px] text-ink tabular-nums">
+          <thead>
+            <tr className="text-sub">
+              {['고른 개수', '선별', '무작위', '전체 데이터', '선별 − 무작위', '실험 날짜'].map((t) => (
+                <th key={t} className="border-b border-line py-1.5 pr-3 font-normal">{t}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {h.rows.map((x) => (
+              <tr key={x.budget}>
+                <td className="py-1.5 pr-3 font-semibold">{x.budget}개</td>
+                <td className="py-1.5 pr-3">{pct(x.curated)}</td>
+                <td className="py-1.5 pr-3">{pct(x.random)}</td>
+                <td className="py-1.5 pr-3">{pct(x.full)}</td>
+                <td className="py-1.5 pr-3">
+                  {x.diff === null ? '-' : `${x.diff >= 0 ? '+' : ''}${(x.diff * 100).toFixed(1)}%p (${x.differs ? '차이 있음' : '구분 불가'})`}
+                </td>
+                <td className="py-1.5">{x.date ?? '-'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {h.notices.map((n) => (
+        <p key={n} className="mt-2 mb-0 text-[13px] text-sub">{n}.</p>
+      ))}
     </details>
   )
 }
